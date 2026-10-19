@@ -76,6 +76,7 @@ fun IngresosScreen(
     val alcance = rememberCoroutineScope()
     var mostrarDialogo by remember { mutableStateOf(false) }
     var filaEnEdicion by remember { mutableStateOf<FilaIngreso?>(null) }
+    val vibrar = vibracionLigera()
 
     val filas = vm.filasDeIngresos(citas, rapidos, clientes)
     val total = filas.sumOf { it.importeCentimos }
@@ -142,6 +143,8 @@ fun IngresosScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
+                                // Al tocar la tarjeta de un cobro, vibración suave.
+                                vibrar()
                                 val cita = fila.cita
                                 if (cita != null) {
                                     onNavegar(Rutas.AGENDA)
@@ -225,6 +228,7 @@ fun GastosScreen(
     val alcance = rememberCoroutineScope()
     var mostrarDialogo by remember { mutableStateOf(false) }
     var enEdicion by remember { mutableStateOf<Gasto?>(null) }
+    val vibrar = vibracionLigera()
 
     val total = gastos.sumOf { it.importeCentimos }
 
@@ -277,7 +281,11 @@ fun GastosScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { enEdicion = gasto },
+                            .clickable {
+                                // Al tocar la tarjeta de un gasto, vibración suave.
+                                vibrar()
+                                enEdicion = gasto
+                            },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     ) {

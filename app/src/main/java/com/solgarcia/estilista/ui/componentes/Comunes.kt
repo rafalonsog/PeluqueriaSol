@@ -230,10 +230,15 @@ fun TarjetaCita(
 ) {
     val atrasada = citaAtrasada(cita)
     val color = colorDeEstado(cita.estado, atrasada)
+    val vibrar = vibracionLigera()
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable {
+                // Al tocar la tarjeta de una cita, vibración suave.
+                vibrar()
+                onClick()
+            },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp, pressedElevation = 0.dp),
         shape = RoundedCornerShape(18.dp),

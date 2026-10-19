@@ -45,6 +45,7 @@ import com.solgarcia.estilista.datos.Cliente
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
@@ -125,10 +126,15 @@ fun ClientesScreen(vm: ClientesViewModel, onNavegar: (String) -> Unit) {
 @Composable
 private fun FilaCliente(cliente: Cliente, onClick: () -> Unit) {
     val m = marca
+    val vibrar = vibracionLigera()
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable {
+                // Al tocar la ficha de una clienta, vibración suave.
+                vibrar()
+                onClick()
+            },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         shape = RoundedCornerShape(16.dp),

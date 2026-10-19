@@ -45,6 +45,7 @@ import com.solgarcia.estilista.ui.componentes.DialogoConfirmacion
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.vibracionNormal
+import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.util.aCentimos
 import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.eurosSinSimbolo
@@ -57,6 +58,7 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
     var enEdicion by remember { mutableStateOf<Servicio?>(null) }
     var crearNuevo by remember { mutableStateOf(false) }
     var aBorrar by remember { mutableStateOf<Servicio?>(null) }
+    val vibrar = vibracionLigera()
 
     Scaffold(
         topBar = {
@@ -92,7 +94,11 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { enEdicion = servicio },
+                            .clickable {
+                                // Al tocar la tarjeta de un servicio, vibración suave.
+                                vibrar()
+                                enEdicion = servicio
+                            },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     ) {
