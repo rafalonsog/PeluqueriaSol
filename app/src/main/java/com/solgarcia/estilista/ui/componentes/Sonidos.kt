@@ -6,7 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.platform.LocalView
 import kotlin.math.abs
 
@@ -25,7 +25,7 @@ import kotlin.math.abs
 fun Modifier.sonidoAlTocar(): Modifier {
     val vista = LocalView.current
     val seguimiento = remember { SeguimientoToque() }
-    return this.pointerInteropFilter { evento ->
+    return this.motionEventSpy { evento ->
         when (evento.actionMasked) {
             MotionEvent.ACTION_DOWN -> seguimiento.reiniciar(evento.x, evento.y)
             MotionEvent.ACTION_MOVE -> seguimiento.mover(evento.x, evento.y)
@@ -36,7 +36,6 @@ fun Modifier.sonidoAlTocar(): Modifier {
             }
             MotionEvent.ACTION_CANCEL -> seguimiento.cancelar()
         }
-        false
     }
 }
 
