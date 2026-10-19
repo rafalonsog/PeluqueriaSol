@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
@@ -44,11 +47,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Exportador
+import com.solgarcia.estilista.datos.ResultadoImportacion
+import com.solgarcia.estilista.datos.ResumenMes
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.CampoSelector
+import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.DialogoHora
 import com.solgarcia.estilista.ui.componentes.IconoHora
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
+import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.minutosAHora
 import java.time.LocalTime
 import kotlinx.coroutines.launch
@@ -66,6 +73,11 @@ fun AjustesScreen(
     var mensaje by remember { mutableStateOf<String?>(null) }
     var ultimoFallo by remember { mutableStateOf(vm.ultimoFallo()) }
     var registroVida by remember { mutableStateOf(vm.registroDeVida()) }
+
+    // Deja elegir la plantilla de facturación desde el almacenamiento del móvil.
+    val elegirArchivo = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { archivo -> if (archivo != null) vm.importar(archivo) }
 
     val sinRestricciones = sinRestriccionesDeBateria(contexto)
     val sinSonido = vm.motivoAvisoSinSonido()
@@ -238,6 +250,33 @@ fun AjustesScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    mensaje = null
+                    elegirArchivo.launch(
+                        arrayOf(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/octet-stream",
+                        )
+                    )
+                },
+                enabled = !vm.importando,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.FileUpload, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (vm.importando) "Leyendo el Excel…" else "Importar desde Excel")
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Lee tu plantilla de facturación: cada pestaña es un mes y cada fila, " +
+                    "un servicio ya cobrado. Entran como citas pagadas, con su clienta y su día. " +
+                    "Lo que ya esté importado no se duplica. El gasto no se importa.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Spacer(Modifier.height(20.dp))
             TituloSeccion("Acerca de")
             Row {
@@ -347,6 +386,10 @@ fun AjustesScreen(
             },
         )
     }
+
+    vm.resultadoImportacion?.let { resultado ->
+        DialogoImportacion(resultado = resultado, onCerrar = { vm.cerrarResultadoImportacion() })
+    }
 }
 
 /** Indica si la app está excluida de las restricciones de batería del sistema. */
@@ -374,4 +417,94 @@ private fun abrirAjustesDeBateria(context: Context) {
             // Se prueba con la siguiente opción.
         }
     }
+}
+
+/**
+ * Resumen de lo que se ha cargado del Excel: cuántos servicios entraron en cada
+ * mes, las clientas que hubo que crear y los avisos de lo que se ha saltado.
+ */
+@Composable
+private fun DialogoImportacion(
+    resultado: ResultadoImportacion,
+    onCerrar: () -> Unit,
+) {
+    val error = resultado.error
+    DialogoApp(
+        titulo = if (error != null) "No se ha podido importar" else "Importación terminada",
+        onCerrar = onCerrar,
+        botonPrincipal = { Button(onClick = onCerrar) { Text("Entendido") } },
+        botonSecundario = null,
+    ) {
+        if (error != null) {
+            Text(text = error, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            if (resultado.meses.isEmpty()) {
+                Text(
+                    text = "No se ha encontrado ningún servicio que importar. Comprueba que " +
+                        "el archivo sea tu plantilla de facturación.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                resultado.meses.forEachIndexed { indice, mes ->
+                    if (indice > 0) Spacer(Modifier.height(10.dp))
+                    Text(mes.etiqueta, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = resumenDeMes(mes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (resultado.meses.size > 1) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "En total: ${resultado.importados} servicios · " +
+                            euros(resultado.totalCentimos),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+
+            if (resultado.clientesNuevos.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Clientas nuevas: ${resultado.clientesNuevos.size}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = resultado.clientesNuevos.joinToString(", "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (resultado.vacias > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "${resultado.vacias} pestañas estaban vacías.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (resultado.avisos.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text("Avisos", style = MaterialTheme.typography.titleSmall)
+                resultado.avisos.forEach { aviso ->
+                    Text(
+                        text = "· $aviso",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Una línea con lo que ha pasado en un mes: leídos, importados y repetidos. */
+private fun resumenDeMes(mes: ResumenMes): String {
+    val partes = mutableListOf("${mes.leidos} leídos", "${mes.importados} importados")
+    if (mes.repetidos > 0) partes += "${mes.repetidos} ya estaban"
+    partes += euros(mes.totalCentimos)
+    return partes.joinToString(" · ")
 }
