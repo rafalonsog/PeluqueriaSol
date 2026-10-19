@@ -19,7 +19,7 @@ import androidx.core.content.ContextCompat
 import com.solgarcia.estilista.MainActivity
 import com.solgarcia.estilista.R
 
-/** Aviso diario que recuerda cerrar las citas que han quedado sin cerrar. */
+/** Aviso diario que recuerda marcar las citas que han quedado pendientes. */
 object Notificaciones {
 
     const val CANAL_AVISO = "aviso_cierre_2"
@@ -99,12 +99,12 @@ object Notificaciones {
             ) == PackageManager.PERMISSION_GRANTED
         }
 
-    /** Lanza el aviso de citas sin cerrar. Devuelve si se ha podido mostrar. */
+    /** Lanza el aviso de citas sin marcar. Devuelve si se ha podido mostrar. */
     fun mostrarAviso(context: Context, cuantas: Int): Boolean {
         val texto = if (cuantas == 1) {
-            "Te queda 1 cita sin cerrar"
+            "Te queda 1 cita sin marcar"
         } else {
-            "Te quedan $cuantas citas sin cerrar"
+            "Te quedan $cuantas citas sin marcar"
         }
         return mostrar(
             context = context,
@@ -122,7 +122,7 @@ object Notificaciones {
         titulo = "Sol García Estilista",
         texto = "Este es el aviso diario",
         ampliado = "Si ves este mensaje, los avisos funcionan. Cada día a la hora " +
-            "que elijas te recordará cerrar las citas que queden pendientes.",
+            "que elijas te recordará marcar las citas que te queden pendientes.",
     )
 
     private fun mostrar(

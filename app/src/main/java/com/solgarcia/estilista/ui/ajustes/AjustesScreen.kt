@@ -50,6 +50,7 @@ import com.solgarcia.estilista.ui.componentes.DialogoHora
 import com.solgarcia.estilista.ui.componentes.IconoHora
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
 import com.solgarcia.estilista.util.minutosAHora
+import java.time.LocalTime
 import kotlinx.coroutines.launch
 
 @Composable
@@ -90,8 +91,9 @@ fun AjustesScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Todos los días, a la hora que elijas, la app comprueba si te han " +
-                            "quedado citas sin cerrar. Si es así, te avisa con una notificación y " +
-                            "sigue avisándote hasta que las marques como pagadas o canceladas.",
+                            "quedado citas sin marcar, las que siguen en «Pendiente». Las de " +
+                            "«Pendiente de pago» no cuentan. Si hay alguna, te avisa con una " +
+                            "notificación, a esa hora exacta y solo a esa hora.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -334,7 +336,13 @@ fun AjustesScreen(
                 elegirHora = false
                 alcance.launch {
                     vm.guardarHoraAviso(minutos)
-                    mensaje = "Listo. El próximo aviso será a las ${minutosAHora(minutos)}."
+                    val ahora = LocalTime.now().let { it.hour * 60 + it.minute }
+                    mensaje = if (minutos <= ahora) {
+                        "Listo. Hoy esa hora ya ha pasado, así que el próximo aviso será " +
+                            "mañana a las ${minutosAHora(minutos)}."
+                    } else {
+                        "Listo. El próximo aviso será hoy a las ${minutosAHora(minutos)}."
+                    }
                 }
             },
         )

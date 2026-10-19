@@ -50,6 +50,7 @@ import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.colorDeEstado
+import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
@@ -352,7 +353,7 @@ private fun CeldaDia(
                         modifier = Modifier
                             .size(5.dp)
                             .clip(CircleShape)
-                            .background(colorDeEstado(cita.estado)),
+                            .background(colorDeEstado(cita.estado, citaAtrasada(cita))),
                     )
                 }
             }

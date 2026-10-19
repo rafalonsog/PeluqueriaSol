@@ -1,6 +1,5 @@
 package com.solgarcia.estilista.ui.componentes
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -49,6 +48,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,52 +67,120 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.solgarcia.estilista.datos.Cita
 import com.solgarcia.estilista.modelo.EstadoCita
-import com.solgarcia.estilista.ui.theme.AzulCielo
-import com.solgarcia.estilista.ui.theme.AzulVivo
 import com.solgarcia.estilista.ui.theme.Blanco
-import com.solgarcia.estilista.ui.theme.Platino
 import com.solgarcia.estilista.ui.theme.PlatinoClaro
-import com.solgarcia.estilista.ui.theme.PlatinoOscuro
 import com.solgarcia.estilista.ui.theme.Transparente
-import com.solgarcia.estilista.ui.theme.GrisCancelado
-import com.solgarcia.estilista.ui.theme.GrisCanceladoOscuro
-import com.solgarcia.estilista.ui.theme.VerdePagado
-import com.solgarcia.estilista.ui.theme.VerdePagadoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoAtrasado
+import com.solgarcia.estilista.ui.theme.EstadoAtrasadoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoCancelado
+import com.solgarcia.estilista.ui.theme.EstadoCanceladoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoCobrado
+import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoPendiente
+import com.solgarcia.estilista.ui.theme.EstadoPendienteOscuro
+import com.solgarcia.estilista.ui.theme.EstadoPorCobrar
+import com.solgarcia.estilista.ui.theme.EstadoPorCobrarOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoAtrasado
+import com.solgarcia.estilista.ui.theme.LetraEstadoAtrasadoOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoCancelado
+import com.solgarcia.estilista.ui.theme.LetraEstadoCanceladoOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoCobrado
+import com.solgarcia.estilista.ui.theme.LetraEstadoCobradoOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoPendiente
+import com.solgarcia.estilista.ui.theme.LetraEstadoPendienteOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoPorCobrar
+import com.solgarcia.estilista.ui.theme.LetraEstadoPorCobrarOscuro
 import com.solgarcia.estilista.ui.theme.marca
 import com.solgarcia.estilista.util.buscarDirecciones
 import com.solgarcia.estilista.util.eurosSinSimbolo
+import com.solgarcia.estilista.util.hoyEpoch
 import com.solgarcia.estilista.util.minutosAHora
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.delay
 
 /** Color con el que se pinta cada estado, adaptado al modo claro u oscuro. */
 @Composable
-fun colorDeEstado(estado: EstadoCita): Color {
+fun colorDeEstado(estado: EstadoCita, atrasada: Boolean = false): Color {
     val oscuro = marca.esOscuro
+    if (atrasada) return if (oscuro) EstadoAtrasadoOscuro else EstadoAtrasado
     return when (estado) {
-        EstadoCita.PENDIENTE_REALIZAR -> if (oscuro) AzulCielo else AzulVivo
-        EstadoCita.PENDIENTE_PAGO -> if (oscuro) PlatinoClaro else PlatinoOscuro
-        EstadoCita.PAGADO -> if (oscuro) VerdePagadoOscuro else VerdePagado
-        EstadoCita.CANCELADO -> if (oscuro) GrisCanceladoOscuro else GrisCancelado
+        EstadoCita.PENDIENTE_REALIZAR -> if (oscuro) EstadoPendienteOscuro else EstadoPendiente
+        EstadoCita.PENDIENTE_PAGO -> if (oscuro) EstadoPorCobrarOscuro else EstadoPorCobrar
+        EstadoCita.PAGADO -> if (oscuro) EstadoCobradoOscuro else EstadoCobrado
+        EstadoCita.CANCELADO -> if (oscuro) EstadoCanceladoOscuro else EstadoCancelado
     }
 }
 
-/** Pequeña pastilla de color con el estado de la cita. */
+/** Color de la letra que va encima del color de cada estado. */
 @Composable
-fun EtiquetaEstado(estado: EstadoCita, modifier: Modifier = Modifier) {
-    val color = colorDeEstado(estado)
+fun textoDeEstado(estado: EstadoCita, atrasada: Boolean = false): Color {
+    val oscuro = marca.esOscuro
+    if (atrasada) {
+        return if (oscuro) LetraEstadoAtrasadoOscuro else LetraEstadoAtrasado
+    }
+    return when (estado) {
+        EstadoCita.PENDIENTE_REALIZAR ->
+            if (oscuro) LetraEstadoPendienteOscuro else LetraEstadoPendiente
+        EstadoCita.PENDIENTE_PAGO ->
+            if (oscuro) LetraEstadoPorCobrarOscuro else LetraEstadoPorCobrar
+        EstadoCita.PAGADO -> if (oscuro) LetraEstadoCobradoOscuro else LetraEstadoCobrado
+        EstadoCita.CANCELADO -> if (oscuro) LetraEstadoCanceladoOscuro else LetraEstadoCancelado
+    }
+}
+
+/**
+ * Minutos que han pasado desde medianoche. Se va refrescando solo, para que las
+ * citas que se quedan atrás se pongan en rojo sin tener que cerrar la pantalla.
+ */
+@Composable
+fun minutosDeAhora(): Int {
+    fun leerlo(): Int = LocalTime.now().let { it.hour * 60 + it.minute }
+
+    var minutos by remember { mutableIntStateOf(leerlo()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            minutos = leerlo()
+        }
+    }
+    return minutos
+}
+
+/**
+ * ¿La cita se ha quedado atrás? Es decir: ya ha terminado (su hora más su
+ * duración) o es de un día anterior, y todavía sigue en «Pendiente».
+ */
+@Composable
+fun citaAtrasada(cita: Cita): Boolean {
+    if (cita.estado != EstadoCita.PENDIENTE_REALIZAR) return false
+    val minutos = minutosDeAhora()
+    val hoy = hoyEpoch()
+    return if (cita.fecha < hoy) {
+        true
+    } else {
+        cita.fecha == hoy && cita.horaMinutos + cita.duracionMinutos <= minutos
+    }
+}
+
+/**
+ * Pastilla con el estado de la cita, pintada con el color lleno del estado
+ * para que se vea de un vistazo.
+ */
+@Composable
+fun EtiquetaEstado(estado: EstadoCita, modifier: Modifier = Modifier, atrasada: Boolean = false) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = color.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.5f)),
+        color = colorDeEstado(estado, atrasada),
+        contentColor = textoDeEstado(estado, atrasada),
     ) {
         Text(
             text = estado.etiqueta,
-            color = color,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
@@ -160,7 +228,8 @@ fun TarjetaCita(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val color = colorDeEstado(cita.estado)
+    val atrasada = citaAtrasada(cita)
+    val color = colorDeEstado(cita.estado, atrasada)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -237,7 +306,7 @@ fun TarjetaCita(
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        EtiquetaEstado(cita.estado)
+                        EtiquetaEstado(cita.estado, atrasada = atrasada)
                         Spacer(Modifier.width(6.dp))
                         Pastilla("${cita.duracionMinutos} min")
                     }

@@ -40,6 +40,7 @@ import com.solgarcia.estilista.ui.componentes.CampoDireccion
 import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoConfirmacion
 import com.solgarcia.estilista.ui.componentes.EtiquetaEstado
+import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.componentes.FilaDato
 import com.solgarcia.estilista.ui.componentes.IconoUbicacion
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
@@ -187,7 +188,7 @@ fun EditorClienteScreen(
                                 )
                             }
                             Column {
-                                EtiquetaEstado(cita.estado)
+                                EtiquetaEstado(cita.estado, atrasada = citaAtrasada(cita))
                                 Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = euros(

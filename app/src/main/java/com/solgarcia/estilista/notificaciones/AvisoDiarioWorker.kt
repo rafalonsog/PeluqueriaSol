@@ -1,85 +1,153 @@
 package com.solgarcia.estilista.notificaciones
 
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
+import android.content.Intent
+import android.os.Build
 import com.solgarcia.estilista.EstilistaApp
-import com.solgarcia.estilista.util.hoyEpoch
-import java.time.Duration
 import java.time.LocalDateTime
-import java.util.concurrent.TimeUnit
+import java.time.ZoneId
+import kotlinx.coroutines.launch
 
 /**
- * Comprueba si quedan citas sin cerrar y, si toca, lanza el aviso.
+ * Aviso diario a la hora exacta.
  *
- * El trabajo se repite cada hora en lugar de una vez al día. Así, si el móvil
- * está dormido justo a la hora elegida, el sistema lo recupera en la siguiente
- * pasada (en vez de saltarse el día entero, que es lo que ocurría antes).
- * Un ajuste guarda el último día avisado, para no repetir el mismo aviso.
+ * Se programa con la **alarma del sistema**, no con un trabajo periódico. Es la
+ * única forma de que salte a la hora y al minuto elegidos: un trabajo periódico
+ * lo ejecuta el sistema «cuando le parece», y por eso llegaba tarde o no llegaba.
+ *
+ * No hay ningún límite de avisos. Cada día, a esa hora, si quedan citas sin
+ * cerrar, se avisa. Y punto: no se repite a otras horas distintas de la elegida.
  */
-class AvisoDiarioWorker(
-    appContext: Context,
-    parametros: WorkerParameters,
-) : CoroutineWorker(appContext, parametros) {
 
-    override suspend fun doWork(): Result {
-        val app = applicationContext as? EstilistaApp ?: return Result.success()
+/**
+ * Cuánto puede retrasarse la alarma del sistema y aun así considerarse «a su
+ * hora». Es solo una red de seguridad: con alarmas exactas el desfase es de
+ * segundos.
+ */
+private const val MARGEN_MINUTOS = 30L
+
+/** Identificador de la alarma. Es siempre el mismo: la nueva sustituye a la anterior. */
+private const val PETICION_ALARMA = 5001
+
+/** Acción con la que se avisa al receptor de que ha llegado la hora. */
+private const val ACCION_AVISO = "com.solgarcia.estilista.AVISO_DIARIO"
+
+/** Deja programado el aviso diario. */
+object ProgramadorAviso {
+
+    /**
+     * Pone la alarma para la próxima vez que llegue [horaMinutos] (minutos desde
+     * medianoche). Si esa hora ya pasó hoy, se pone para mañana.
+     */
+    fun programar(context: Context, horaMinutos: Int) {
+        val gestor = context.getSystemService(AlarmManager::class.java) ?: return
+
+        val ahora = LocalDateTime.now()
+        var objetivo = ahora.toLocalDate().atTime(horaMinutos / 60, horaMinutos % 60)
+        if (!objetivo.isAfter(ahora)) objetivo = objetivo.plusDays(1)
+        val momento = objetivo.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+        val alarma = intencionDeAviso(context)
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || gestor.canScheduleExactAlarms()) {
+                gestor.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, momento, alarma)
+            } else {
+                // Sin permiso para alarmas exactas, se avisa igualmente, aunque
+                // el sistema podrá retrasarlo algún minuto.
+                gestor.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, momento, alarma)
+            }
+        } catch (e: SecurityException) {
+            gestor.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, momento, alarma)
+        }
+    }
+
+    /** Quita la alarma. */
+    fun cancelar(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(intencionDeAviso(context))
+    }
+
+    /**
+     * Se llama cuando salta la alarma: deja puesta la del día siguiente y, si
+     * es la hora elegida y quedan citas sin marcar, avisa.
+     */
+    suspend fun comprobarYAvisar(context: Context) {
+        val app = context.applicationContext as? EstilistaApp ?: return
         val repositorio = app.contenedor.repositorio
 
-        val horaAviso = repositorio.horaDelAviso()
+        val horaMinutos = repositorio.horaDelAviso()
+
+        // La siguiente alarma se deja puesta siempre, pase lo que pase.
+        programar(context, horaMinutos)
+
+        // Solo se avisa si de verdad es la hora elegida.
         val ahora = LocalDateTime.now()
         val minutosDeAhora = ahora.hour * 60 + ahora.minute
+        val diferencia = minutosDeAhora - horaMinutos
+        if (diferencia < 0 || diferencia > MARGEN_MINUTOS) return
 
-        // Todavía no ha llegado la hora elegida: no hay nada que hacer.
-        if (minutosDeAhora < horaAviso) return Result.success()
+        val sinMarcar = repositorio.citasPendientesSinMarcar()
+        if (sinMarcar.isEmpty()) return
 
-        // Ya se avisó hoy: no se repite.
-        val hoy = hoyEpoch()
-        if (repositorio.ultimoDiaAvisado() == hoy) return Result.success()
+        Notificaciones.mostrarAviso(context, sinMarcar.size)
+    }
 
-        val sinCerrar = repositorio.citasSinCerrarHasta(hoy)
-        if (sinCerrar.isEmpty()) return Result.success()
-
-        val mostrado = Notificaciones.mostrarAviso(applicationContext, sinCerrar.size)
-        if (mostrado) repositorio.apuntarDiaAvisado(hoy)
-        return Result.success()
+    private fun intencionDeAviso(context: Context): PendingIntent {
+        val intencion = Intent(context, ReceptorAviso::class.java).setAction(ACCION_AVISO)
+        return PendingIntent.getBroadcast(
+            context,
+            PETICION_ALARMA,
+            intencion,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 }
 
-/** Se encarga de dejar programado el aviso diario. */
-object ProgramadorAviso {
+/** Salta cuando llega la hora del aviso. */
+class ReceptorAviso : BroadcastReceiver() {
 
-    private const val TRABAJO = "aviso_diario_cierre"
+    override fun onReceive(contexto: Context, intencion: Intent) {
+        if (intencion.action != ACCION_AVISO) return
 
-    /**
-     * (Re)programa el aviso para la hora indicada, en minutos desde medianoche.
-     * La primera pasada cae exactamente a esa hora y, a partir de ahí, se
-     * comprueba una vez por hora.
-     */
-    fun programar(context: Context, horaMinutos: Int) {
-        val ahora = LocalDateTime.now()
-        var objetivo = ahora.toLocalDate().atTime(horaMinutos / 60, horaMinutos % 60)
-        if (!objetivo.isAfter(ahora)) {
-            objetivo = objetivo.plusDays(1)
+        val pendiente = goAsync()
+        val app = contexto.applicationContext as? EstilistaApp
+        if (app == null) {
+            pendiente.finish()
+            return
         }
-        val minutosHastaElAviso = Duration.between(ahora, objetivo).toMinutes().coerceAtLeast(1)
+        app.alcance.launch {
+            try {
+                ProgramadorAviso.comprobarYAvisar(contexto.applicationContext)
+            } finally {
+                pendiente.finish()
+            }
+        }
+    }
+}
 
-        val peticion = PeriodicWorkRequestBuilder<AvisoDiarioWorker>(1, TimeUnit.HOURS)
-            .setInitialDelay(minutosHastaElAviso, TimeUnit.MINUTES)
-            .build()
+/**
+ * Vuelve a dejar puesta la alarma cuando el móvil se reinicia, la app se
+ * actualiza o cambia la hora del sistema: el sistema borra las alarmas en
+ * esos casos.
+ */
+class ReceptorArranque : BroadcastReceiver() {
 
-        try {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                TRABAJO,
-                // Se cancela y se vuelve a poner, para que el cambio de hora se aplique de verdad.
-                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
-                peticion,
-            )
-        } catch (e: IllegalStateException) {
-            // Si WorkManager no estuviera disponible, la app no debe cerrarse por esto.
+    override fun onReceive(contexto: Context, intencion: Intent) {
+        val pendiente = goAsync()
+        val app = contexto.applicationContext as? EstilistaApp
+        if (app == null) {
+            pendiente.finish()
+            return
+        }
+        app.alcance.launch {
+            try {
+                val hora = app.contenedor.repositorio.horaDelAviso()
+                ProgramadorAviso.programar(contexto.applicationContext, hora)
+            } finally {
+                pendiente.finish()
+            }
         }
     }
 }

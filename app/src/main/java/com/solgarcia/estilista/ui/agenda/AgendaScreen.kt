@@ -54,8 +54,8 @@ import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
 import com.solgarcia.estilista.ui.theme.Blanco
 import com.solgarcia.estilista.ui.theme.PlatinoClaro
 import com.solgarcia.estilista.ui.theme.Transparente
-import com.solgarcia.estilista.ui.theme.VerdePagado
-import com.solgarcia.estilista.ui.theme.VerdePagadoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoCobrado
+import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.marca
 import com.solgarcia.estilista.util.FORMATO_DIA_LARGO
 import com.solgarcia.estilista.util.aFecha
@@ -255,7 +255,7 @@ fun NavegadorFecha(
 
 @Composable
 fun TarjetasResumen(resumen: ResumenCitas, modifier: Modifier = Modifier) {
-    val verde = if (marca.esOscuro) VerdePagadoOscuro else VerdePagado
+    val verde = if (marca.esOscuro) EstadoCobradoOscuro else EstadoCobrado
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -89,12 +89,15 @@ interface CitaDao {
     @Query("SELECT * FROM citas WHERE estado = :estado ORDER BY fecha, horaMinutos")
     fun observarPorEstado(estado: EstadoCita): Flow<List<Cita>>
 
-    /** Citas de hoy o de días anteriores que aún no se han cerrado. */
+    /**
+     * Citas de hoy o de días anteriores que siguen sin marcarse, es decir, las
+     * que continúan en «Pendiente». Las de «Pendiente de pago» no entran.
+     */
     @Query(
-        "SELECT * FROM citas WHERE fecha <= :hoy AND estado NOT IN ('PAGADO', 'CANCELADO') " +
+        "SELECT * FROM citas WHERE fecha <= :hoy AND estado = 'PENDIENTE_REALIZAR' " +
             "ORDER BY fecha, horaMinutos"
     )
-    suspend fun sinCerrarHasta(hoy: Long): List<Cita>
+    suspend fun pendientesSinMarcarHasta(hoy: Long): List<Cita>
 
     @Query("SELECT * FROM citas WHERE serieId = :serieId ORDER BY fecha, horaMinutos")
     suspend fun porSerie(serieId: Long): List<Cita>

@@ -173,16 +173,48 @@ val ArenaAtenuada = Color(0xFFE3D9C9)
 
 // --------------------------------------------------- Estados de las citas ---
 //
-//  Se pintan como una etiqueta con el color de texto y el mismo color al 18 %
-//  de fondo. Ver [colorDeEstado].
+//  Cada cita lleva una pastilla con el color de su estado, pintada a color
+//  lleno para que se vea de un vistazo en la agenda. De cada estado hay dos
+//  colores: el del relleno y el de la letra que va encima.
+//
+//  Los nombres de la letra empiezan por [LetraEstado…] para no confundirlos.
+
+/** Cita pendiente de realizar: todavía no ha llegado su hora. */
+val EstadoPendiente = Color(0xFF1B6EF3)
+val LetraEstadoPendiente = Color(0xFFFFFFFF)
+val EstadoPendienteOscuro = Color(0xFF6FB2FF)
+val LetraEstadoPendienteOscuro = Color(0xFF00203F)
+
+/**
+ * Cita pendiente que ya ha pasado de hora (su comienzo más su duración) y sigue
+ * sin cerrarse. Va en rojo para que salte a la vista nada más abrir la agenda:
+ * es una cita que se ha quedado sin marcar.
+ */
+val EstadoAtrasado = Color(0xFFDC2626)
+val LetraEstadoAtrasado = Color(0xFFFFFFFF)
+val EstadoAtrasadoOscuro = Color(0xFFFF7A7A)
+val LetraEstadoAtrasadoOscuro = Color(0xFF3A0000)
+
+/**
+ * Cita pendiente de cobro: es la que reclama atención, así que lleva el color
+ * más fuerte de todos, un ámbar que no se confunde con ningún otro estado.
+ */
+val EstadoPorCobrar = Color(0xFFF5A800)
+val LetraEstadoPorCobrar = Color(0xFF3A2500)
+val EstadoPorCobrarOscuro = Color(0xFFFFC64D)
+val LetraEstadoPorCobrarOscuro = Color(0xFF3A2500)
 
 /** Cita ya cobrada. */
-val VerdePagado = Color(0xFF1E8F63)
-val VerdePagadoOscuro = Color(0xFF4FD1A0)
+val EstadoCobrado = Color(0xFF00A06A)
+val LetraEstadoCobrado = Color(0xFFFFFFFF)
+val EstadoCobradoOscuro = Color(0xFF43D9A3)
+val LetraEstadoCobradoOscuro = Color(0xFF00301F)
 
-/** Cita cancelada. */
-val GrisCancelado = Color(0xFF8D97A5)
-val GrisCanceladoOscuro = Color(0xFF9FB0C0)
+/** Cita cancelada: apagada a propósito, para que no llame la atención. */
+val EstadoCancelado = Color(0xFF98A2AE)
+val LetraEstadoCancelado = Color(0xFF20262C)
+val EstadoCanceladoOscuro = Color(0xFF8FA0B2)
+val LetraEstadoCanceladoOscuro = Color(0xFF152029)
 
 
 // ----------------------------------------------------------------- Avisos ---

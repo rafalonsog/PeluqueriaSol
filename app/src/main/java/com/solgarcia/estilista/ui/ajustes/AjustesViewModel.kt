@@ -42,11 +42,6 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
     /** Comprueba de verdad que las notificaciones llegan. */
     fun probarAviso(): Boolean = Notificaciones.mostrarPrueba(getApplication())
 
-    /** Vuelve a programar el aviso con la hora guardada. */
-    fun reprogramarAviso() {
-        ProgramadorAviso.programar(getApplication(), horaAviso.value)
-    }
-
     fun permisoDeAvisosConcedido(): Boolean =
         Notificaciones.permisoConcedido(getApplication())
 

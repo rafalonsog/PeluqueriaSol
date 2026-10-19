@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -17,11 +18,11 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.solgarcia.estilista.datos.Cita
 import com.solgarcia.estilista.datos.ModoBorradoSerie
@@ -45,8 +47,14 @@ import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.EtiquetaEstado
 import com.solgarcia.estilista.ui.componentes.FilaDato
+import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.componentes.OpcionDialogo
 import com.solgarcia.estilista.ui.componentes.ubicacionMostrada
+import com.solgarcia.estilista.ui.theme.EstadoCobrado
+import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
+import com.solgarcia.estilista.ui.theme.LetraEstadoCobrado
+import com.solgarcia.estilista.ui.theme.LetraEstadoCobradoOscuro
+import com.solgarcia.estilista.ui.theme.marca
 import com.solgarcia.estilista.util.abrirEnMapa
 import com.solgarcia.estilista.util.aCentimos
 import com.solgarcia.estilista.util.euros
@@ -97,7 +105,7 @@ fun HojaCita(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                EtiquetaEstado(cita.estado)
+                EtiquetaEstado(cita.estado, atrasada = citaAtrasada(cita))
             }
 
             Spacer(Modifier.height(12.dp))
@@ -316,14 +324,58 @@ fun DialogoImporte(
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MetodoPago.entries.forEach { opcion ->
-                    FilterChip(
-                        selected = metodo == opcion,
+                    BotonMetodoPago(
+                        etiqueta = opcion.etiqueta,
+                        elegido = metodo == opcion,
                         onClick = { metodo = opcion },
-                        label = { Text(opcion.etiqueta) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * Botón para elegir la forma de pago. El elegido se pinta con el color de
+ * «cobrado», el mismo que llevará la cita al guardarla.
+ */
+@Composable
+private fun BotonMetodoPago(
+    etiqueta: String,
+    elegido: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val oscuro = marca.esOscuro
+    val fondo = if (elegido) {
+        if (oscuro) EstadoCobradoOscuro else EstadoCobrado
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+    val letra = when {
+        elegido && oscuro -> LetraEstadoCobradoOscuro
+        elegido -> LetraEstadoCobrado
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = fondo,
+        contentColor = letra,
+    ) {
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (elegido) FontWeight.Bold else FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+        )
     }
 }
 

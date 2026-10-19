@@ -25,6 +25,13 @@ class EstilistaApp : Application() {
     lateinit var contenedor: Contenedor
         private set
 
+    /**
+     * Alcance para trabajos en segundo plano. Lo usan, entre otros, los
+     * receptores del aviso diario: cuando salta la alarma, la app puede estar
+     * cerrada, y hay que poder consultar los datos y avisar igualmente.
+     */
+    val alcance: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
 
@@ -36,7 +43,6 @@ class EstilistaApp : Application() {
 
         Notificaciones.crearCanal(this)
 
-        val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         alcance.launch {
             try {
                 val repositorio = contenedor.repositorio

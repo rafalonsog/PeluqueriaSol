@@ -47,8 +47,8 @@ import com.solgarcia.estilista.ui.componentes.TituloSeccion
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
 import com.solgarcia.estilista.ui.theme.AzulVivo
-import com.solgarcia.estilista.ui.theme.VerdePagado
-import com.solgarcia.estilista.ui.theme.VerdePagadoOscuro
+import com.solgarcia.estilista.ui.theme.EstadoCobrado
+import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.marca
 import com.solgarcia.estilista.util.FORMATO_MES_LARGO
 import com.solgarcia.estilista.util.euros
@@ -70,7 +70,7 @@ fun InformesScreen(
     val informe = vm.informe(mes, datos)
     val comparativa = vm.comparativa(mes, datos)
     val anual = vm.resumenAnual(mes.year, datos)
-    val verde = if (marca.esOscuro) VerdePagadoOscuro else VerdePagado
+    val verde = if (marca.esOscuro) EstadoCobradoOscuro else EstadoCobrado
 
     Scaffold(
         topBar = {

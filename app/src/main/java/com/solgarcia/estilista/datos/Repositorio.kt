@@ -53,8 +53,13 @@ class Repositorio(private val db: BaseDatos) {
     fun observarCitasDeCliente(clienteId: Long): Flow<List<Cita>> =
         citas.observarDeCliente(clienteId)
 
-    suspend fun citasSinCerrarHasta(hoy: Long = hoyEpoch()): List<Cita> =
-        citas.sinCerrarHasta(hoy)
+    /**
+     * Citas de hoy o de días anteriores que siguen sin marcarse (en «Pendiente»).
+     * Es lo que se avisa en el recordatorio diario: las que ya están en
+     * «Pendiente de pago» no cuentan, porque eso ya se decidió en su momento.
+     */
+    suspend fun citasPendientesSinMarcar(hoy: Long = hoyEpoch()): List<Cita> =
+        citas.pendientesSinMarcarHasta(hoy)
 
     fun observarIngresosRapidos(desde: Long, hasta: Long): Flow<List<IngresoRapido>> =
         ingresos.observarRango(desde, hasta)
@@ -350,13 +355,6 @@ class Repositorio(private val db: BaseDatos) {
     suspend fun guardarHoraDelAviso(minutos: Int) =
         ajustes.guardar(Ajuste(CLAVE_HORA_AVISO, minutos.toString()))
 
-    /** Último día en el que ya se lanzó el aviso, para no repetirlo el mismo día. */
-    suspend fun ultimoDiaAvisado(): Long? =
-        ajustes.porClave(CLAVE_ULTIMO_AVISO)?.valor?.toLongOrNull()
-
-    suspend fun apuntarDiaAvisado(dia: Long) =
-        ajustes.guardar(Ajuste(CLAVE_ULTIMO_AVISO, dia.toString()))
-
     /** Rellena el catálogo con servicios de ejemplo la primera vez que se abre la app. */
     suspend fun sembrarCatalogoSiEsNecesario() {
         if (servicios.contar() > 0) return
@@ -389,7 +387,6 @@ class Repositorio(private val db: BaseDatos) {
         const val CLAVE_HORA_AVISO = "hora_aviso"
         const val HORA_AVISO_POR_DEFECTO = 21 * 60
 
-        private const val CLAVE_ULTIMO_AVISO = "ultimo_dia_avisado"
         private const val CLAVE_LIMPIEZA_CATALOGO = "limpieza_catalogo_1"
         private const val SERVICIO_RETIRADO = "Tratamiento capilar"
 
