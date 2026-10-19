@@ -49,6 +49,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +64,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -361,10 +364,39 @@ fun tamCifraDeResumen(valores: List<String>, anchoUtil: Dp? = null): Dp {
         else -> 15.dp
     }
     if (anchoUtil == null || masLargo == 0) return porLongitud
-    // Una letra ocupa de media algo más de media em (0,55) del tamaño de la
-    // letra: así el importe más largo de la fila cabe entero.
-    val porAncho = anchoUtil / (masLargo * 0.55f)
+    // Una letra ocupa de media unas 0,6 em del tamaño de la letra: así el
+    // importe más largo de la fila cabe entero.
+    val porAncho = anchoUtil / (masLargo * 0.6f)
     return minOf(porLongitud, porAncho).coerceAtLeast(12.dp)
+}
+
+/**
+ * Texto de una fecha que se ajusta al hueco que tiene: crece con la letra del
+ * móvil, pero nunca se corta ni se sale de su recuadro (si no cabe entero en
+ * una línea, se hace un poco más pequeño).
+ */
+@Composable
+fun TextoDeFecha(
+    texto: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    peso: FontWeight = FontWeight.Normal,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val escala = LocalDensity.current.fontScale
+        val porLetra = 18.dp * escala
+        val porAncho = maxWidth / (texto.length * 0.6f)
+        val tam = minOf(porLetra, porAncho).coerceAtLeast(11.dp)
+        Text(
+            text = texto,
+            style = MaterialTheme.typography.titleMedium,
+            fontSize = tamFijo(tam),
+            fontWeight = peso,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Tarjeta con una cifra destacada, para los resúmenes de arriba. */
@@ -830,7 +862,13 @@ fun CampoDireccion(
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             ) {
-                Column {
+                Column(
+                    modifier = Modifier
+                        // Con muchas sugerencias y la letra grande, la lista
+                        // se salía de la pantalla: ahora se desplaza.
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                     sugerencias.forEach { direccion ->
                         Row(
                             modifier = Modifier
@@ -884,7 +922,13 @@ fun CampoSelector(
             label = { Text(etiqueta) },
             leadingIcon = { Icon(icono, contentDescription = null) },
             trailingIcon = textoAccion?.let {
-                { TextButton(onClick = onClick) { Text(it) } }
+                {
+                    TextButton(onClick = onClick) {
+                        // Tamaño fijo: con la letra grande el botón se comía
+                        // el sitio y la fecha se cortaba.
+                        Text(it, fontSize = tamFijo(13.dp))
+                    }
+                }
             },
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -930,32 +974,40 @@ fun DialogoFecha(
         botonSecundario = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
         desplazable = false,
     ) {
-        DatePicker(
-            state = estado,
-            title = null,
-            headline = null,
-            showModeToggle = false,
-            colors = DatePickerDefaults.colors(
-                containerColor = Color.Transparent,
-                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                navigationContentColor = MaterialTheme.colorScheme.onSurface,
-                yearContentColor = MaterialTheme.colorScheme.onSurface,
-                currentYearContentColor = MaterialTheme.colorScheme.primary,
-                selectedYearContentColor = MaterialTheme.colorScheme.onPrimary,
-                selectedYearContainerColor = MaterialTheme.colorScheme.primary,
-                dayContentColor = MaterialTheme.colorScheme.onSurface,
-                selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
-                selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                todayContentColor = MaterialTheme.colorScheme.primary,
-                todayDateBorderColor = MaterialTheme.colorScheme.primary,
-                dividerColor = MaterialTheme.colorScheme.outlineVariant,
-            ),
-        )
+        // El calendario de Android tiene un ancho fijo: con la letra grande del
+        // móvil los días se salían de la ventana. Aquí se dibuja con la letra
+        // normal, que es la de los números del calendario.
+        val densidad = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(densidad.density, 1f)
+        ) {
+            DatePicker(
+                state = estado,
+                title = null,
+                headline = null,
+                showModeToggle = false,
+                colors = DatePickerDefaults.colors(
+                    containerColor = Color.Transparent,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    headlineContentColor = MaterialTheme.colorScheme.onSurface,
+                    weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    navigationContentColor = MaterialTheme.colorScheme.onSurface,
+                    yearContentColor = MaterialTheme.colorScheme.onSurface,
+                    currentYearContentColor = MaterialTheme.colorScheme.primary,
+                    selectedYearContentColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedYearContainerColor = MaterialTheme.colorScheme.primary,
+                    dayContentColor = MaterialTheme.colorScheme.onSurface,
+                    selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                    todayContentColor = MaterialTheme.colorScheme.primary,
+                    todayDateBorderColor = MaterialTheme.colorScheme.primary,
+                    dividerColor = MaterialTheme.colorScheme.outlineVariant,
+                ),
+            )
+            }
+        }
     }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

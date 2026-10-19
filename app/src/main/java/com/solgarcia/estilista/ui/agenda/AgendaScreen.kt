@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cita
@@ -52,6 +53,7 @@ import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.TextoDeFecha
 import com.solgarcia.estilista.ui.componentes.tamCifraDeResumen
 import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
@@ -237,14 +239,11 @@ fun NavegadorFecha(
                         fontSize = tamFijo(12.dp),
                         color = PlatinoClaro,
                     )
-                    Text(
-                        text = fecha.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = tamFijo(18.dp),
+                    TextoDeFecha(
+                        texto = fecha.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase() },
+                        modifier = Modifier.fillMaxWidth(),
                         color = Blanco,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        peso = FontWeight.SemiBold,
                     )
                     if (!esHoy) {
                         TextButton(onClick = onHoy, modifier = Modifier.heightIn(min = 30.dp)) {

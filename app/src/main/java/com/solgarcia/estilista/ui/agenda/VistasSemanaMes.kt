@@ -50,6 +50,7 @@ import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
+import com.solgarcia.estilista.ui.componentes.TextoDeFecha
 import com.solgarcia.estilista.ui.componentes.colorDeEstado
 import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
@@ -401,12 +402,11 @@ fun NavegadorPeriodo(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        text = texto,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = tamFijo(18.dp),
+                    TextoDeFecha(
+                        texto = texto,
+                        modifier = Modifier.fillMaxWidth(),
                         color = Blanco,
-                        textAlign = TextAlign.Center,
+                        peso = FontWeight.SemiBold,
                     )
                     TextButton(onClick = onActual, modifier = Modifier.heightIn(min = 30.dp)) {
                         Text(
