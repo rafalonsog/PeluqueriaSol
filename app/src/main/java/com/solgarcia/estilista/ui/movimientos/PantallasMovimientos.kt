@@ -287,12 +287,15 @@ fun GastosScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = gasto.nota?.takeIf { it.isNotBlank() } ?: "Productos",
+                                    text = gasto.nombre.ifBlank { "Productos" },
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = gasto.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                                    text = listOfNotNull(
+                                        gasto.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                                        gasto.nota?.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -441,6 +444,7 @@ private fun DialogoGasto(
     onGuardar: (Gasto) -> Unit,
     onBorrar: (() -> Unit)? = null,
 ) {
+    var nombre by remember { mutableStateOf(gasto?.nombre.orEmpty()) }
     var importe by remember {
         mutableStateOf(gasto?.let { eurosSinSimbolo(it.importeCentimos) }.orEmpty())
     }
@@ -451,7 +455,7 @@ private fun DialogoGasto(
     val importeCentimos = aCentimos(importe)
 
     DialogoApp(
-        titulo = if (gasto == null) "Nuevo gasto de producto" else "Editar gasto",
+        titulo = if (gasto == null) "Nuevo gasto" else "Editar gasto",
         onCerrar = onCancelar,
         botonPrincipal = {
             TextButton(
@@ -460,15 +464,23 @@ private fun DialogoGasto(
                         (gasto ?: Gasto(fecha = fecha, importeCentimos = 0)).copy(
                             fecha = fecha,
                             importeCentimos = importeCentimos ?: 0,
+                            nombre = nombre.trim(),
                             nota = nota.trim().ifBlank { null },
                         )
                     )
                 },
-                enabled = importeCentimos != null && importeCentimos != 0,
+                enabled = nombre.isNotBlank() && importeCentimos != null && importeCentimos != 0,
             ) { Text("Guardar") }
         },
         botonSecundario = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
     ) {
+        CampoTexto(
+            valor = nombre,
+            etiqueta = "Nombre del gasto",
+            onValorCambia = { nombre = it },
+            soporte = "Por ejemplo: champú, tinte, guantes…",
+        )
+        Spacer(Modifier.height(10.dp))
         CampoTexto(
             valor = importe,
             etiqueta = "Importe",
@@ -479,9 +491,9 @@ private fun DialogoGasto(
         Spacer(Modifier.height(10.dp))
         CampoTexto(
             valor = nota,
-            etiqueta = "Nota",
+            etiqueta = "Nota (opcional)",
             onValorCambia = { nota = it },
-            soporte = "Por ejemplo: tinte rubio, champú, guantes…",
+            soporte = "Por ejemplo: para la clienta de los martes",
         )
         Spacer(Modifier.height(10.dp))
         CampoSelector(

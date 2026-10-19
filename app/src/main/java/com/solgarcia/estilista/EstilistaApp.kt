@@ -7,6 +7,7 @@ import com.solgarcia.estilista.datos.BaseDatos
 import com.solgarcia.estilista.datos.Repositorio
 import com.solgarcia.estilista.notificaciones.Notificaciones
 import com.solgarcia.estilista.notificaciones.ProgramadorAviso
+import com.solgarcia.estilista.notificaciones.ProgramadorCopia
 import com.solgarcia.estilista.util.RegistroFallos
 import com.solgarcia.estilista.util.RegistroVida
 import kotlinx.coroutines.CoroutineScope
@@ -49,6 +50,12 @@ class EstilistaApp : Application() {
                 repositorio.sembrarCatalogoSiEsNecesario()
                 repositorio.retirarServicioTratamientoCapilar()
                 ProgramadorAviso.programar(this@EstilistaApp, repositorio.horaDelAviso())
+                // La copia de Drive solo se programa si está activada.
+                if (repositorio.copiaActiva()) {
+                    ProgramadorCopia.programar(this@EstilistaApp)
+                } else {
+                    ProgramadorCopia.cancelar(this@EstilistaApp)
+                }
             } catch (e: Exception) {
                 // Un problema al preparar los datos no debe tirar la aplicación.
                 Log.e("EstilistaApp", "No se pudieron preparar los datos iniciales", e)

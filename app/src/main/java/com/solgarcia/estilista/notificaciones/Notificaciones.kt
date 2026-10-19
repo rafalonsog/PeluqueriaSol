@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -24,6 +25,9 @@ object Notificaciones {
 
     const val CANAL_AVISO = "aviso_cierre_2"
 
+    /** Canal de la copia diaria: solo se usa para avisar de que ha fallado. */
+    const val CANAL_COPIA = "copia_drive_1"
+
     /**
      * Canal de las primeras versiones. Se creó sin sonido y Android no permite
      * cambiar la configuración de un canal ya existente, así que se borra y se
@@ -33,6 +37,7 @@ object Notificaciones {
 
     const val ID_AVISO = 1001
     const val ID_PRUEBA = 1002
+    const val ID_COPIA_FALLIDA = 1003
 
     fun crearCanal(context: Context) {
         val gestor = context.getSystemService(NotificationManager::class.java) ?: return
@@ -43,25 +48,46 @@ object Notificaciones {
         val sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: Settings.System.DEFAULT_NOTIFICATION_URI
 
-        val canal = NotificationChannel(
-            CANAL_AVISO,
-            "Citas sin cerrar",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Recuerda cerrar las citas del día que aún no tienen estado final"
-            enableVibration(true)
-            enableLights(true)
-            setShowBadge(true)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            setSound(
-                sonido,
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
+        gestor.createNotificationChannel(
+            nuevoCanal(
+                id = CANAL_AVISO,
+                nombre = "Citas sin cerrar",
+                descripcion = "Recuerda cerrar las citas del día realizadas",
+                sonido = sonido,
             )
-        }
-        gestor.createNotificationChannel(canal)
+        )
+        gestor.createNotificationChannel(
+            nuevoCanal(
+                id = CANAL_COPIA,
+                nombre = "Copia en Drive",
+                descripcion = "Avisa si la copia diaria en Google Drive no se ha podido hacer",
+                sonido = sonido,
+            )
+        )
+    }
+
+    private fun nuevoCanal(
+        id: String,
+        nombre: String,
+        descripcion: String,
+        sonido: Uri,
+    ): NotificationChannel = NotificationChannel(
+        id,
+        nombre,
+        NotificationManager.IMPORTANCE_HIGH,
+    ).apply {
+        description = descripcion
+        enableVibration(true)
+        enableLights(true)
+        setShowBadge(true)
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        setSound(
+            sonido,
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
     }
 
     /**
@@ -125,12 +151,27 @@ object Notificaciones {
             "que elijas te recordará marcar las citas que te queden pendientes.",
     )
 
+    /**
+     * Avisa de que la copia diaria en Drive no se ha podido hacer. Solo sale
+     * después de varios reintentos, para no molestar por un corte de internet
+     * de un momento.
+     */
+    fun mostrarFalloDeCopia(context: Context, motivo: String): Boolean = mostrar(
+        context = context,
+        id = ID_COPIA_FALLIDA,
+        titulo = "No se ha podido copiar a Drive",
+        texto = motivo,
+        ampliado = "$motivo Abre Ajustes para revisar la carpeta o copiar a mano.",
+        canal = CANAL_COPIA,
+    )
+
     private fun mostrar(
         context: Context,
         id: Int,
         titulo: String,
         texto: String,
         ampliado: String,
+        canal: String = CANAL_AVISO,
     ): Boolean {
         if (!permisoConcedido(context)) return false
 
@@ -144,7 +185,7 @@ object Notificaciones {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notificacion = NotificationCompat.Builder(context, CANAL_AVISO)
+        val notificacion = NotificationCompat.Builder(context, canal)
             .setSmallIcon(R.drawable.ic_aviso)
             .setContentTitle(titulo)
             .setContentText(texto)

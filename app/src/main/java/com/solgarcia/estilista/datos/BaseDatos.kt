@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         Gasto::class,
         Ajuste::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Convertidores::class)
@@ -46,9 +46,21 @@ abstract class BaseDatos : RoomDatabase() {
             }
         }
 
+        /**
+         * Añade el nombre del gasto. Los gastos que ya estaban guardados se
+         * quedan como «Productos», que es como se les llamaba antes.
+         */
+        private val DE_LA_2_A_LA_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE gastos ADD COLUMN nombre TEXT NOT NULL DEFAULT 'Productos'",
+                )
+            }
+        }
+
         fun crear(context: Context): BaseDatos =
             Room.databaseBuilder(context.applicationContext, BaseDatos::class.java, NOMBRE)
-                .addMigrations(DE_LA_1_A_LA_2)
+                .addMigrations(DE_LA_1_A_LA_2, DE_LA_2_A_LA_3)
                 .fallbackToDestructiveMigration()
                 .build()
     }

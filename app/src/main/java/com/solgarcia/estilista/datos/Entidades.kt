@@ -95,6 +95,8 @@ data class Gasto(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val fecha: Long,
     val importeCentimos: Int,
+    /** Nombre del gasto: qué producto se ha comprado. */
+    val nombre: String = "Productos",
     val nota: String? = null,
     val creadoEn: Long = System.currentTimeMillis(),
 )

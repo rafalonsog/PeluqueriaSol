@@ -103,13 +103,16 @@ class InformesViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DatosInforme())
 
-    /** Comparativa de los últimos meses, del más antiguo al más reciente. */
+    /**
+     * Comparativa de los últimos meses, del más antiguo al más reciente. Se
+     * compara el **beneficio** (ingresos menos gastos), no lo que se ha cobrado.
+     */
     fun comparativa(mes: YearMonth, datos: DatosInforme, cuantos: Int = 6): List<ConceptoImporte> =
         (cuantos - 1 downTo 0).map { atras ->
             val objetivo = mes.minusMonths(atras.toLong())
             ConceptoImporte(
                 nombre = "${MESES_CORTOS[objetivo.monthValue - 1]} ${objetivo.year}",
-                centimos = ingresosDe(objetivo, datos),
+                centimos = beneficioDe(objetivo, datos),
             )
         }
 
@@ -181,6 +184,16 @@ class InformesViewModel(app: Application) : AndroidViewModel(app) {
             .sumOf { it.importeCentimos }
         return deCitas + deRapidos
     }
+
+    /** Gastos de un mes concreto. */
+    private fun gastosDe(mes: YearMonth, datos: DatosInforme): Int =
+        datos.gastos
+            .filter { YearMonth.from(it.fecha.aFecha()) == mes }
+            .sumOf { it.importeCentimos }
+
+    /** Lo que queda al restar los gastos: el beneficio del mes. */
+    private fun beneficioDe(mes: YearMonth, datos: DatosInforme): Int =
+        ingresosDe(mes, datos) - gastosDe(mes, datos)
 
     val repositorioParaExportar get() = repositorio
 }

@@ -71,6 +71,9 @@ fun InformesScreen(
     val comparativa = vm.comparativa(mes, datos)
     val anual = vm.resumenAnual(mes.year, datos)
     val verde = if (marca.esOscuro) EstadoCobradoOscuro else EstadoCobrado
+    // Colores de la sección: el beneficio va en verde y los ingresos en platino.
+    val colorBeneficio = verde
+    val colorIngresos = marca.platino
 
     Scaffold(
         topBar = {
@@ -103,7 +106,7 @@ fun InformesScreen(
                     TarjetaDato(
                         titulo = "Ingresos",
                         valor = euros(informe.ingresosCentimos),
-                        color = verde,
+                        color = colorIngresos,
                         modifier = Modifier.weight(1f),
                     )
                     TarjetaDato(
@@ -119,7 +122,7 @@ fun InformesScreen(
                     TarjetaDato(
                         titulo = "Beneficio",
                         valor = euros(informe.beneficioCentimos),
-                        color = marca.platino,
+                        color = colorBeneficio,
                         modifier = Modifier.weight(1f),
                     )
                     TarjetaDato(
@@ -140,7 +143,7 @@ fun InformesScreen(
                             BarraConcepto(
                                 concepto = concepto,
                                 maximo = informe.ingresosCentimos,
-                                color = marca.platino,
+                                color = colorIngresos,
                             )
                         }
                     }
@@ -164,7 +167,7 @@ fun InformesScreen(
                 }
             }
 
-            item { TituloSeccion("Comparación con los meses anteriores") }
+            item { TituloSeccion("Comparación del beneficio con los meses anteriores") }
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -193,7 +196,7 @@ fun InformesScreen(
                                         .clip(RoundedCornerShape(50))
                                         .background(MaterialTheme.colorScheme.surfaceVariant),
                                 ) {
-                                    if (maximo > 0) {
+                                    if (maximo > 0 && concepto.centimos > 0) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth(
@@ -202,7 +205,7 @@ fun InformesScreen(
                                                 )
                                                 .height(10.dp)
                                                 .clip(RoundedCornerShape(50))
-                                                .background(verde),
+                                                .background(colorBeneficio),
                                         )
                                     }
                                 }
@@ -210,6 +213,11 @@ fun InformesScreen(
                                 Text(
                                     text = euros(concepto.centimos),
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = if (concepto.centimos < 0) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                     modifier = Modifier.width(72.dp),
                                 )
                             }

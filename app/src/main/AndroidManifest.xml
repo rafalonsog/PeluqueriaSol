@@ -38,6 +38,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".notificaciones.ReceptorCopia"
+            android:exported="false" />
+
+        <receiver
             android:name=".notificaciones.ReceptorArranque"
             android:exported="true">
             <intent-filter>

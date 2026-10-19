@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
@@ -33,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,9 +57,12 @@ import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.DialogoHora
 import com.solgarcia.estilista.ui.componentes.IconoHora
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
+import com.solgarcia.estilista.util.FORMATO_FECHA_HORA
 import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.minutosAHora
+import java.time.Instant
 import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,13 +76,29 @@ fun AjustesScreen(
     val alcance = rememberCoroutineScope()
     var elegirHora by remember { mutableStateOf(false) }
     var mensaje by remember { mutableStateOf<String?>(null) }
+    var mensajeCopia by remember { mutableStateOf<String?>(null) }
     var ultimoFallo by remember { mutableStateOf(vm.ultimoFallo()) }
     var registroVida by remember { mutableStateOf(vm.registroDeVida()) }
+
+    val copiaActiva by vm.copiaActiva.collectAsStateWithLifecycle()
+    val carpetaDeCopia by vm.carpetaDeCopia.collectAsStateWithLifecycle()
+    val nombreCarpeta by vm.nombreCarpetaDeCopia.collectAsStateWithLifecycle()
+    val ultimaCopia by vm.ultimaCopia.collectAsStateWithLifecycle()
 
     // Deja elegir la plantilla de facturación desde el almacenamiento del móvil.
     val elegirArchivo = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { archivo -> if (archivo != null) vm.importar(archivo) }
+
+    // Deja elegir la carpeta de Drive donde se guarda la copia de cada día.
+    val elegirCarpetaDrive = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { carpeta ->
+        if (carpeta != null) {
+            mensajeCopia = "Copiando el archivo en Drive…"
+            alcance.launch { mensajeCopia = vm.guardarCarpetaDeCopia(carpeta) }
+        }
+    }
 
     val sinRestricciones = sinRestriccionesDeBateria(contexto)
     val sinSonido = vm.motivoAvisoSinSonido()
@@ -103,9 +124,7 @@ fun AjustesScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Todos los días, a la hora que elijas, la app comprueba si te han " +
-                            "quedado citas sin marcar, las que siguen en «Pendiente». Las de " +
-                            "«Pendiente de pago» no cuentan. Si hay alguna, te avisa con una " +
-                            "notificación, a esa hora exacta y solo a esa hora.",
+                            "quedado citas sin marcar, las que siguen en «Pendiente». " ,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -245,7 +264,7 @@ fun AjustesScreen(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "El archivo incluye todas las citas, ingresos, gastos y clientes. " +
-                    "Guárdalo en Google Drive de vez en cuando para no perder nada si cambias de móvil.",
+                    "Guárdalo donde quieras o envíalo por correo si algún día lo necesitas.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -276,6 +295,111 @@ fun AjustesScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            Spacer(Modifier.height(20.dp))
+            TituloSeccion("Copia diaria en Google Drive")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Cada día, a las 00:00, la app actualiza sola un archivo de Excel " +
+                            "en la carpeta de Drive que elijas. Dentro va todo, con una pestaña " +
+                            "por mes, igual que tu plantilla de facturación. Siempre es el mismo " +
+                            "archivo: se va actualizando, no se llena Drive de copias.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Copia automática",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = if (copiaActiva) {
+                                    "Activada: todos los días a las 00:00."
+                                } else {
+                                    "Desactivada."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = copiaActiva,
+                            onCheckedChange = { activa ->
+                                if (activa && carpetaDeCopia == null) {
+                                    mensajeCopia = "Primero elige la carpeta de Drive."
+                                    elegirCarpetaDrive.launch(null)
+                                } else {
+                                    alcance.launch {
+                                        vm.cambiarCopiaAutomatica(activa)
+                                        mensajeCopia = if (activa) {
+                                            "Listo: la copia se hará todos los días a las 00:00."
+                                        } else {
+                                            "Copia automática desactivada."
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    CampoSelector(
+                        etiqueta = "Carpeta de Drive",
+                        valor = nombreCarpeta
+                            ?: if (carpetaDeCopia != null) "Carpeta de Drive elegida" else "Ninguna elegida",
+                        icono = Icons.Filled.Folder,
+                        onClick = {
+                            mensajeCopia = null
+                            elegirCarpetaDrive.launch(null)
+                        },
+                        textoAccion = if (nombreCarpeta == null) "Elegir" else "Cambiar",
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (ultimaCopia > 0) {
+                            "Última copia: " + Instant.ofEpochMilli(ultimaCopia)
+                                .atZone(ZoneId.systemDefault())
+                                .format(FORMATO_FECHA_HORA) + "."
+                        } else {
+                            "Todavía no se ha copiado nada."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            mensajeCopia = "Copiando el archivo en Drive…"
+                            alcance.launch { mensajeCopia = vm.copiarAhora() }
+                        },
+                        enabled = !vm.copiando && carpetaDeCopia != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Folder, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (vm.copiando) "Copiando a Drive…" else "Copiar ahora")
+                    }
+
+                    mensajeCopia?.let { texto ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = texto,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
 
             Spacer(Modifier.height(20.dp))
             TituloSeccion("Acerca de")

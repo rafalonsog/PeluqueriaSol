@@ -105,10 +105,11 @@ object Exportador {
 
     private fun hojaGastos(gastos: List<Gasto>): HojaExcel {
         val filas = mutableListOf<List<Any?>>()
-        filas += listOf<Any?>("Fecha", "Importe (€)", "Nota")
+        filas += listOf<Any?>("Fecha", "Nombre", "Importe (€)", "Nota")
         gastos.forEach { gasto ->
             filas += listOf<Any?>(
                 gasto.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                gasto.nombre,
                 gasto.importeCentimos / 100.0,
                 gasto.nota,
             )

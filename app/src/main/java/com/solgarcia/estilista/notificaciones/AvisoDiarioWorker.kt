@@ -145,6 +145,9 @@ class ReceptorArranque : BroadcastReceiver() {
             try {
                 val hora = app.contenedor.repositorio.horaDelAviso()
                 ProgramadorAviso.programar(contexto.applicationContext, hora)
+                // La copia de medianoche también se vuelve a programar, y si el
+                // móvil estaba apagado a esa hora se hace ahora.
+                ProgramadorCopia.comprobarYPedir(contexto.applicationContext)
             } finally {
                 pendiente.finish()
             }

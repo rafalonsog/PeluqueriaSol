@@ -355,6 +355,47 @@ class Repositorio(private val db: BaseDatos) {
     suspend fun guardarHoraDelAviso(minutos: Int) =
         ajustes.guardar(Ajuste(CLAVE_HORA_AVISO, minutos.toString()))
 
+    // ------------------------------------------------------------------
+    // Copia diaria en Google Drive
+    // ------------------------------------------------------------------
+
+    /** Si el usuario tiene activada la copia automática. */
+    suspend fun copiaActiva(): Boolean =
+        ajustes.porClave(CLAVE_COPIA_ACTIVA)?.valor == "1"
+
+    fun observarCopiaActiva(): Flow<Boolean> =
+        ajustes.observar(CLAVE_COPIA_ACTIVA).map { it?.valor == "1" }
+
+    /** Carpeta de Drive elegida (su dirección interna), o null si no hay ninguna. */
+    suspend fun carpetaDeCopia(): String? =
+        ajustes.porClave(CLAVE_COPIA_CARPETA)?.valor?.takeIf { it.isNotBlank() }
+
+    fun observarCarpetaDeCopia(): Flow<String?> = ajustes.observar(CLAVE_COPIA_CARPETA)
+        .map { ajuste -> ajuste?.valor?.takeIf { it.isNotBlank() } }
+
+    /** Nombre de la carpeta elegida, tal y como se lo enseñamos al usuario. */
+    fun observarNombreDeCarpeta(): Flow<String?> =
+        ajustes.observar(CLAVE_COPIA_CARPETA_NOMBRE)
+            .map { ajuste -> ajuste?.valor?.takeIf { it.isNotBlank() } }
+
+    suspend fun guardarCarpetaDeCopia(uri: String, nombre: String?) {
+        ajustes.guardar(Ajuste(CLAVE_COPIA_CARPETA, uri))
+        ajustes.guardar(Ajuste(CLAVE_COPIA_CARPETA_NOMBRE, nombre.orEmpty()))
+    }
+
+    suspend fun guardarCopiaActiva(activa: Boolean) =
+        ajustes.guardar(Ajuste(CLAVE_COPIA_ACTIVA, if (activa) "1" else "0"))
+
+    /** Momento de la última copia hecha, en milisegundos. 0 si no hay ninguna. */
+    suspend fun ultimaCopia(): Long =
+        ajustes.porClave(CLAVE_COPIA_ULTIMA)?.valor?.toLongOrNull() ?: 0L
+
+    fun observarUltimaCopia(): Flow<Long> = ajustes.observar(CLAVE_COPIA_ULTIMA)
+        .map { ajuste -> ajuste?.valor?.toLongOrNull() ?: 0L }
+
+    suspend fun marcarCopiaHecha() =
+        ajustes.guardar(Ajuste(CLAVE_COPIA_ULTIMA, System.currentTimeMillis().toString()))
+
     /** Rellena el catálogo con servicios de ejemplo la primera vez que se abre la app. */
     suspend fun sembrarCatalogoSiEsNecesario() {
         if (servicios.contar() > 0) return
@@ -386,6 +427,11 @@ class Repositorio(private val db: BaseDatos) {
     companion object {
         const val CLAVE_HORA_AVISO = "hora_aviso"
         const val HORA_AVISO_POR_DEFECTO = 21 * 60
+
+        private const val CLAVE_COPIA_ACTIVA = "copia_activa"
+        private const val CLAVE_COPIA_CARPETA = "copia_carpeta"
+        private const val CLAVE_COPIA_CARPETA_NOMBRE = "copia_carpeta_nombre"
+        private const val CLAVE_COPIA_ULTIMA = "copia_ultima"
 
         private const val CLAVE_LIMPIEZA_CATALOGO = "limpieza_catalogo_1"
         private const val SERVICIO_RETIRADO = "Tratamiento capilar"

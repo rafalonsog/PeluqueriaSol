@@ -1,6 +1,7 @@
 package com.solgarcia.estilista.ui.ajustes
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -8,11 +9,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.solgarcia.estilista.EstilistaApp
+import com.solgarcia.estilista.datos.CopiaDrive
 import com.solgarcia.estilista.datos.Importador
 import com.solgarcia.estilista.datos.Repositorio
+import com.solgarcia.estilista.datos.ResultadoCopia
 import com.solgarcia.estilista.datos.ResultadoImportacion
 import com.solgarcia.estilista.notificaciones.Notificaciones
 import com.solgarcia.estilista.notificaciones.ProgramadorAviso
+import com.solgarcia.estilista.notificaciones.ProgramadorCopia
 import com.solgarcia.estilista.util.RegistroFallos
 import com.solgarcia.estilista.util.RegistroVida
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +83,85 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun guardarHoraAviso(minutos: Int) {
         repositorio.guardarHoraDelAviso(minutos)
         ProgramadorAviso.programar(getApplication(), minutos)
+    }
+
+    // ------------------------------------------------------------------
+    // Copia diaria en Google Drive
+    // ------------------------------------------------------------------
+
+    val copiaActiva: StateFlow<Boolean> = repositorio.observarCopiaActiva()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Carpeta de Drive elegida, o null si todavía no hay ninguna. */
+    val carpetaDeCopia: StateFlow<String?> = repositorio.observarCarpetaDeCopia()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val nombreCarpetaDeCopia: StateFlow<String?> = repositorio.observarNombreDeCarpeta()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Momento de la última copia, en milisegundos. 0 si no hay ninguna. */
+    val ultimaCopia: StateFlow<Long> = repositorio.observarUltimaCopia()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    var copiando by mutableStateOf(false)
+        private set
+
+    /** Guarda la carpeta de Drive elegida, activa la copia y hace la primera. */
+    suspend fun guardarCarpetaDeCopia(uri: Uri): String {
+        val app = getApplication<Application>()
+
+        // El permiso se guarda para siempre: así la copia funciona sin volver a
+        // preguntar nada, aunque se reinicie el móvil.
+        try {
+            app.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (e: SecurityException) {
+            return "No se ha podido guardar el permiso de esa carpeta. Prueba con otra."
+        }
+
+        val nombre = withContext(Dispatchers.IO) {
+            CopiaDrive.nombreDeCarpeta(app, uri.toString())
+        } ?: "Carpeta de Drive"
+        repositorio.guardarCarpetaDeCopia(uri.toString(), nombre)
+        repositorio.guardarCopiaActiva(true)
+        ProgramadorCopia.programar(app)
+
+        return copiarAhora()
+    }
+
+    /** Activa o desactiva la copia de todos los días. */
+    suspend fun cambiarCopiaAutomatica(activa: Boolean) {
+        repositorio.guardarCopiaActiva(activa)
+        val app = getApplication<Application>()
+        if (activa) {
+            ProgramadorCopia.programar(app)
+        } else {
+            ProgramadorCopia.cancelar(app)
+        }
+    }
+
+    /**
+     * Copia ahora mismo y devuelve el mensaje que hay que enseñar. Es lo que se
+     * usa al elegir la carpeta y con el botón «Copiar ahora», para que se vea al
+     * momento que funciona.
+     */
+    suspend fun copiarAhora(): String {
+        if (copiando) return "Ya se está copiando el archivo…"
+        copiando = true
+        return try {
+            val resultado = withContext(Dispatchers.IO) {
+                CopiaDrive.copiar(getApplication(), repositorio)
+            }
+            when (resultado) {
+                is ResultadoCopia.Hecha ->
+                    "Copia hecha en Google Drive: ${CopiaDrive.NOMBRE_ARCHIVO}."
+                is ResultadoCopia.Fallo -> resultado.motivo
+            }
+        } finally {
+            copiando = false
+        }
     }
 
     /** Comprueba de verdad que las notificaciones llegan. */

@@ -16,6 +16,8 @@ val FORMATO_DIA_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("d 'de' MMM
 val FORMATO_DIA_LARGO: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", IDIOMA_ES)
 val FORMATO_MES_LARGO: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", IDIOMA_ES)
 val FORMATO_DIA_SEMANA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", IDIOMA_ES)
+val FORMATO_FECHA_HORA: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("d 'de' MMMM 'a las' HH:mm", IDIOMA_ES)
 
 /** Nombre del mes a secas y en minúscula: «septiembre». */
 val FORMATO_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM", IDIOMA_ES)
