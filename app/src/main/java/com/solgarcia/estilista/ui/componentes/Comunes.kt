@@ -473,8 +473,13 @@ fun OpcionDialogo(
     color: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    val vibrar = vibracionLigera()
     Surface(
-        onClick = onClick,
+        onClick = {
+            // Al elegir una opción de una lista, vibración suave.
+            vibrar()
+            onClick()
+        },
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         contentColor = color,
@@ -717,6 +722,7 @@ fun CampoDireccion(
     var enfocado by remember { mutableStateOf(false) }
     // Se pone a true al elegir una sugerencia, para no volver a buscarla.
     var saltarBusqueda by remember { mutableStateOf(false) }
+    val vibrar = vibracionLigera()
 
     LaunchedEffect(valor, enfocado) {
         // Al salir del campo se quita la lista y se deja solo lo escrito.
@@ -774,6 +780,7 @@ fun CampoDireccion(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
+                                    vibrar()
                                     saltarBusqueda = true
                                     sugerencias = emptyList()
                                     onValorCambia(direccion)
@@ -1074,11 +1081,16 @@ private fun FilaOpcion(
     detalle: String?,
     onClick: () -> Unit,
 ) {
+    val vibrar = vibracionLigera()
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable {
+                // Al elegir una opción de una lista, vibración suave.
+                vibrar()
+                onClick()
+            }
             .defaultMinSize(minHeight = 48.dp)
             .padding(vertical = 10.dp, horizontal = 8.dp),
     ) {

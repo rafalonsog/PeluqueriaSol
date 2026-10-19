@@ -55,6 +55,7 @@ import com.solgarcia.estilista.ui.componentes.IconoFecha
 import com.solgarcia.estilista.ui.componentes.IconoHora
 import com.solgarcia.estilista.ui.componentes.IconoUbicacion
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
+import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.util.FORMATO_FECHA_CORTA
 import com.solgarcia.estilista.util.aFecha
 import com.solgarcia.estilista.util.euros
@@ -85,6 +86,7 @@ fun EditorCitaScreen(
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     val servicios by vm.servicios.collectAsStateWithLifecycle()
     val alcance = rememberCoroutineScope()
+    val vibrar = vibracionNormal()
 
     var dialogoCliente by remember { mutableStateOf(false) }
     var dialogoServicio by remember { mutableStateOf(false) }
@@ -304,6 +306,8 @@ fun EditorCitaScreen(
             Spacer(Modifier.height(24.dp))
             Button(
                 onClick = {
+                    // Al confirmar que se ha creado o guardado la cita.
+                    vibrar()
                     if (vm.esEdicion && vm.serieId != null) {
                         dialogoModo = true
                     } else {

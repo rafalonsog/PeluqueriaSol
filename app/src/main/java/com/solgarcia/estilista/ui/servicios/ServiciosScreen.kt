@@ -44,6 +44,7 @@ import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.DialogoConfirmacion
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.util.aCentimos
 import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.eurosSinSimbolo
@@ -179,6 +180,7 @@ private fun DialogoServicio(
     }
     var duracion by remember { mutableStateOf((servicio?.duracionMinutos ?: 45).toString()) }
     var activo by remember { mutableStateOf(servicio?.activo ?: true) }
+    val vibrar = vibracionNormal()
 
     DialogoApp(
         titulo = if (servicio == null) "Nuevo servicio" else "Editar servicio",
@@ -186,6 +188,8 @@ private fun DialogoServicio(
         botonPrincipal = {
             TextButton(
                 onClick = {
+                    // Al confirmar que se ha creado o guardado el servicio.
+                    vibrar()
                     onGuardar(
                         (servicio ?: Servicio(nombre = "")).copy(
                             nombre = nombre.trim(),

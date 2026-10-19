@@ -44,6 +44,7 @@ import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.componentes.FilaDato
 import com.solgarcia.estilista.ui.componentes.IconoUbicacion
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
+import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.util.FORMATO_FECHA_CORTA
 import com.solgarcia.estilista.util.aFecha
 import com.solgarcia.estilista.util.euros
@@ -62,6 +63,7 @@ fun EditorClienteScreen(
     val citas by vm.citas.collectAsStateWithLifecycle()
     val resumen = resumirCliente(citas)
     val alcance = rememberCoroutineScope()
+    val vibrar = vibracionNormal()
     var confirmarBorrado by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -120,6 +122,8 @@ fun EditorClienteScreen(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = {
+                    // Al confirmar que se ha creado o guardado la clienta.
+                    vibrar()
                     alcance.launch {
                         // Se vuelve a la pantalla desde la que se abrió el editor
                         // (normalmente la lista de clientes, no la agenda).

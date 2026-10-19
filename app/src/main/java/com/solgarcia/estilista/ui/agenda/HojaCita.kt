@@ -51,6 +51,8 @@ import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.componentes.OpcionDialogo
 import com.solgarcia.estilista.ui.componentes.ubicacionMostrada
 import com.solgarcia.estilista.ui.componentes.sonidoAlTocar
+import com.solgarcia.estilista.ui.componentes.vibracionLigera
+import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.ui.theme.EstadoCobrado
 import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.LetraEstadoCobrado
@@ -297,13 +299,18 @@ fun DialogoImporte(
     var texto by remember { mutableStateOf(eurosSinSimbolo(importeInicial)) }
     var metodo by remember { mutableStateOf(metodoInicial) }
     val importe = aCentimos(texto)
+    val vibrar = vibracionNormal()
 
     DialogoApp(
         titulo = titulo,
         onCerrar = onCancelar,
         botonPrincipal = {
             TextButton(
-                onClick = { importe?.let { onAceptar(it, if (conMetodo) metodo else null) } },
+                onClick = {
+                    // Al confirmar el importe cobrado.
+                    vibrar()
+                    importe?.let { onAceptar(it, if (conMetodo) metodo else null) }
+                },
                 enabled = importe != null,
             ) { Text("Guardar") }
         },
@@ -350,6 +357,7 @@ private fun BotonMetodoPago(
     modifier: Modifier = Modifier,
 ) {
     val oscuro = marca.esOscuro
+    val vibrar = vibracionLigera()
     val fondo = if (elegido) {
         if (oscuro) EstadoCobradoOscuro else EstadoCobrado
     } else {
@@ -362,7 +370,11 @@ private fun BotonMetodoPago(
     }
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            // Al elegir la forma de pago, vibración suave.
+            vibrar()
+            onClick()
+        },
         modifier = modifier,
         shape = RoundedCornerShape(50),
         color = fondo,

@@ -47,6 +47,8 @@ import com.solgarcia.estilista.ui.componentes.IconoFecha
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.vibracionLigera
+import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
@@ -352,6 +354,8 @@ private fun DialogoIngresoRapido(
     var metodo by remember { mutableStateOf(ingreso?.metodoPago ?: MetodoPago.EFECTIVO) }
     var fecha by remember { mutableStateOf(ingreso?.fecha ?: hoyEpoch()) }
     var elegirFecha by remember { mutableStateOf(false) }
+    val vibrarAlGuardar = vibracionNormal()
+    val vibrarAlElegir = vibracionLigera()
 
     val importeCentimos = aCentimos(importe)
 
@@ -361,6 +365,8 @@ private fun DialogoIngresoRapido(
         botonPrincipal = {
             TextButton(
                 onClick = {
+                    // Al confirmar que se ha creado o guardado el ingreso.
+                    vibrarAlGuardar()
                     onGuardar(
                         (ingreso ?: IngresoRapido(
                             fecha = fecha,
@@ -412,7 +418,11 @@ private fun DialogoIngresoRapido(
             MetodoPago.entries.forEach { opcion ->
                 FilterChip(
                     selected = metodo == opcion,
-                    onClick = { metodo = opcion },
+                    onClick = {
+                        // Al elegir la forma de pago, vibración suave.
+                        vibrarAlElegir()
+                        metodo = opcion
+                    },
                     label = { Text(opcion.etiqueta) },
                 )
             }
@@ -451,6 +461,7 @@ private fun DialogoGasto(
     var nota by remember { mutableStateOf(gasto?.nota.orEmpty()) }
     var fecha by remember { mutableStateOf(gasto?.fecha ?: hoyEpoch()) }
     var elegirFecha by remember { mutableStateOf(false) }
+    val vibrar = vibracionNormal()
 
     val importeCentimos = aCentimos(importe)
 
@@ -460,6 +471,8 @@ private fun DialogoGasto(
         botonPrincipal = {
             TextButton(
                 onClick = {
+                    // Al confirmar que se ha creado o guardado el gasto.
+                    vibrar()
                     onGuardar(
                         (gasto ?: Gasto(fecha = fecha, importeCentimos = 0)).copy(
                             fecha = fecha,
