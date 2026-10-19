@@ -186,7 +186,7 @@ object Notificaciones {
         )
 
         val notificacion = NotificationCompat.Builder(context, canal)
-            .setSmallIcon(R.drawable.ic_aviso)
+            .setSmallIcon(R.mipmap.ic_notificacion)
             .setContentTitle(titulo)
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(ampliado))
