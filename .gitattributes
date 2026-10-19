@@ -1,0 +1,12 @@
+* text=auto
+
+# Scripts de Gradle: el wrapper de Unix debe conservar LF
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jar binary
+*.apk binary

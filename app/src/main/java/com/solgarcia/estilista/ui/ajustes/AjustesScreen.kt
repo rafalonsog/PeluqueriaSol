@@ -1,0 +1,369 @@
+package com.solgarcia.estilista.ui.ajustes
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatterySaver
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solgarcia.estilista.datos.Exportador
+import com.solgarcia.estilista.ui.componentes.BarraSuperior
+import com.solgarcia.estilista.ui.componentes.CampoSelector
+import com.solgarcia.estilista.ui.componentes.DialogoHora
+import com.solgarcia.estilista.ui.componentes.IconoHora
+import com.solgarcia.estilista.ui.componentes.TituloSeccion
+import com.solgarcia.estilista.util.minutosAHora
+import kotlinx.coroutines.launch
+
+@Composable
+fun AjustesScreen(
+    vm: AjustesViewModel,
+    onVolver: () -> Unit,
+    onIrAServicios: () -> Unit,
+) {
+    val horaAviso by vm.horaAviso.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var elegirHora by remember { mutableStateOf(false) }
+    var mensaje by remember { mutableStateOf<String?>(null) }
+    var ultimoFallo by remember { mutableStateOf(vm.ultimoFallo()) }
+    var registroVida by remember { mutableStateOf(vm.registroDeVida()) }
+
+    val sinRestricciones = sinRestriccionesDeBateria(contexto)
+    val sinSonido = vm.motivoAvisoSinSonido()
+
+    Scaffold(
+        topBar = {
+            BarraSuperior(titulo = "Ajustes", onVolver = onVolver)
+        },
+    ) { relleno ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(relleno)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+        ) {
+            TituloSeccion("Aviso diario")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Todos los días, a la hora que elijas, la app comprueba si te han " +
+                            "quedado citas sin cerrar. Si es así, te avisa con una notificación y " +
+                            "sigue avisándote hasta que las marques como pagadas o canceladas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    CampoSelector(
+                        etiqueta = "Hora del aviso",
+                        valor = minutosAHora(horaAviso),
+                        icono = IconoHora,
+                        onClick = { elegirHora = true },
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            mensaje = if (vm.probarAviso()) {
+                                "Aviso enviado. Debería aparecerte ahora mismo en la barra de arriba."
+                            } else {
+                                "No se ha podido enviar el aviso. Revisa que las notificaciones " +
+                                    "de la app estén permitidas en los ajustes del móvil."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Filled.Notifications, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Probar el aviso ahora")
+                    }
+
+                    sinSonido?.let { motivo ->
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.width(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = motivo,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    if (!sinRestricciones) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                abrirAjustesDeBateria(contexto)
+                                mensaje = "Busca «Sol García Estilista» y elige «Sin restricciones»."
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Filled.BatterySaver, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Permitir avisos sin restricciones")
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.width(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Algunos móviles (sobre todo Samsung) duermen las apps y " +
+                                    "retrasan los avisos. Con este permiso llegan a su hora.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.width(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Los avisos no tienen restricciones de batería.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    mensaje?.let { texto ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = texto,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            TituloSeccion("Catálogo")
+            OutlinedButton(onClick = onIrAServicios, modifier = Modifier.fillMaxWidth()) {
+                Text("Gestionar servicios y precios")
+            }
+
+            Spacer(Modifier.height(20.dp))
+            TituloSeccion("Copia de seguridad y exportación")
+            Button(
+                onClick = {
+                    vm.marcarExportando(true)
+                    mensaje = null
+                    alcance.launch {
+                        try {
+                            val hojas = Exportador.construirHojas(vm.repositorioDeDatos)
+                            val archivo = Exportador.escribir(contexto, hojas)
+                            Exportador.compartir(contexto, archivo)
+                            mensaje = "Excel preparado: elige dónde guardarlo o a quién enviarlo."
+                        } catch (e: Exception) {
+                            mensaje = "No se ha podido crear el Excel: ${e.message}"
+                        } finally {
+                            vm.marcarExportando(false)
+                        }
+                    }
+                },
+                enabled = !vm.exportando,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.FileDownload, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (vm.exportando) "Preparando el Excel…" else "Exportar a Excel")
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "El archivo incluye todas las citas, ingresos, gastos y clientes. " +
+                    "Guárdalo en Google Drive de vez en cuando para no perder nada si cambias de móvil.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(20.dp))
+            TituloSeccion("Acerca de")
+            Row {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text("Sol García Estilista", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "Versión 1.0 · Uso personal y privado.\n" +
+                            "Los datos se guardan solo en este móvil.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // Solo aparece si alguna vez se ha cerrado la app sola. Sirve para
+            // saber qué ha pasado sin tener que conectar el móvil.
+            ultimoFallo?.let { traza ->
+                Spacer(Modifier.height(20.dp))
+                TituloSeccion("Último error registrado")
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = traza.take(1200),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                vm.borrarUltimoFallo()
+                                ultimoFallo = null
+                            }
+                        ) {
+                            Text("Borrar este aviso")
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            TituloSeccion("Registro de la app")
+            Text(
+                text = "Aquí queda apuntado cuándo se abre y se cierra la app. Si alguna vez " +
+                    "se cierra sola, esto dirá si la ha cerrado el sistema (por ejemplo, por " +
+                    "falta de memoria) o si se ha salido de ella.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = registroVida?.takeLast(1600) ?: "Todavía no hay nada apuntado.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (registroVida != null) {
+                        Spacer(Modifier.height(4.dp))
+                        TextButton(
+                            onClick = {
+                                vm.borrarRegistroDeVida()
+                                registroVida = vm.registroDeVida()
+                            }
+                        ) {
+                            Text("Borrar el registro")
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    if (elegirHora) {
+        DialogoHora(
+            minutosIniciales = horaAviso,
+            onCancelar = { elegirHora = false },
+            onAceptar = { minutos ->
+                elegirHora = false
+                alcance.launch {
+                    vm.guardarHoraAviso(minutos)
+                    mensaje = "Listo. El próximo aviso será a las ${minutosAHora(minutos)}."
+                }
+            },
+        )
+    }
+}
+
+/** Indica si la app está excluida de las restricciones de batería del sistema. */
+private fun sinRestriccionesDeBateria(context: Context): Boolean {
+    val gestor = context.getSystemService(PowerManager::class.java) ?: return false
+    return gestor.isIgnoringBatteryOptimizations(context.packageName)
+}
+
+/** Abre los ajustes del móvil para dejar que la app avise sin restricciones. */
+private fun abrirAjustesDeBateria(context: Context) {
+    val propuestas = listOf(
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        },
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+        },
+    )
+    for (intento in propuestas) {
+        try {
+            context.startActivity(intento)
+            return
+        } catch (_: Exception) {
+            // Se prueba con la siguiente opción.
+        }
+    }
+}

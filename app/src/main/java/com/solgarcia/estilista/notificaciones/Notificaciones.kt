@@ -1,0 +1,165 @@
+package com.solgarcia.estilista.notificaciones
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.RingtoneManager
+import android.os.Build
+import android.provider.Settings
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.solgarcia.estilista.MainActivity
+import com.solgarcia.estilista.R
+
+/** Aviso diario que recuerda cerrar las citas que han quedado sin cerrar. */
+object Notificaciones {
+
+    const val CANAL_AVISO = "aviso_cierre_2"
+
+    /**
+     * Canal de las primeras versiones. Se creó sin sonido y Android no permite
+     * cambiar la configuración de un canal ya existente, así que se borra y se
+     * sustituye por [CANAL_AVISO].
+     */
+    private const val CANAL_ANTIGUO = "aviso_cierre"
+
+    const val ID_AVISO = 1001
+    const val ID_PRUEBA = 1002
+
+    fun crearCanal(context: Context) {
+        val gestor = context.getSystemService(NotificationManager::class.java) ?: return
+
+        // El canal viejo se retira para que no quede duplicado en los ajustes.
+        gestor.deleteNotificationChannel(CANAL_ANTIGUO)
+
+        val sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: Settings.System.DEFAULT_NOTIFICATION_URI
+
+        val canal = NotificationChannel(
+            CANAL_AVISO,
+            "Citas sin cerrar",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "Recuerda cerrar las citas del día que aún no tienen estado final"
+            enableVibration(true)
+            enableLights(true)
+            setShowBadge(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setSound(
+                sonido,
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+        }
+        gestor.createNotificationChannel(canal)
+    }
+
+    /**
+     * Explica por qué el aviso podría salir sin sonido, o null si el canal está
+     * bien configurado. Sirve para avisar en Ajustes sin tener que adivinar.
+     */
+    fun motivoSinSonido(context: Context): String? {
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+            return "El móvil está en silencio o en vibración, así que el aviso no suena."
+        }
+        val gestor = context.getSystemService(NotificationManager::class.java) ?: return null
+        val canal = gestor.getNotificationChannel(CANAL_AVISO) ?: return null
+        return when {
+            canal.importance == NotificationManager.IMPORTANCE_NONE ->
+                "Los avisos de la app están bloqueados en los ajustes del móvil."
+            canal.importance <= NotificationManager.IMPORTANCE_LOW ->
+                "El canal «Citas sin cerrar» está en silencio. Ábrelo en los ajustes " +
+                    "del móvil y ponle importancia alta."
+            canal.sound == null ->
+                "El canal «Citas sin cerrar» no tiene tono elegido. Ábrelo en los " +
+                    "ajustes del móvil y elige un sonido."
+            else -> null
+        }
+    }
+
+    /** Devuelve si el usuario tiene permitido ver los avisos. */
+    fun permisoConcedido(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        } else {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+
+    /** Lanza el aviso de citas sin cerrar. Devuelve si se ha podido mostrar. */
+    fun mostrarAviso(context: Context, cuantas: Int): Boolean {
+        val texto = if (cuantas == 1) {
+            "Te queda 1 cita sin cerrar"
+        } else {
+            "Te quedan $cuantas citas sin cerrar"
+        }
+        return mostrar(
+            context = context,
+            id = ID_AVISO,
+            titulo = "Sol García Estilista",
+            texto = texto,
+            ampliado = "$texto. Ábrelas para marcarlas como pagadas o canceladas.",
+        )
+    }
+
+    /** Aviso de prueba, para comprobar que todo funciona. */
+    fun mostrarPrueba(context: Context): Boolean = mostrar(
+        context = context,
+        id = ID_PRUEBA,
+        titulo = "Sol García Estilista",
+        texto = "Este es el aviso diario",
+        ampliado = "Si ves este mensaje, los avisos funcionan. Cada día a la hora " +
+            "que elijas te recordará cerrar las citas que queden pendientes.",
+    )
+
+    private fun mostrar(
+        context: Context,
+        id: Int,
+        titulo: String,
+        texto: String,
+        ampliado: String,
+    ): Boolean {
+        if (!permisoConcedido(context)) return false
+
+        val intencion = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendiente = PendingIntent.getActivity(
+            context,
+            0,
+            intencion,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notificacion = NotificationCompat.Builder(context, CANAL_AVISO)
+            .setSmallIcon(R.drawable.ic_aviso)
+            .setContentTitle(titulo)
+            .setContentText(texto)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(ampliado))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(pendiente)
+            .build()
+
+        return try {
+            NotificationManagerCompat.from(context).notify(id, notificacion)
+            true
+        } catch (e: SecurityException) {
+            false
+        }
+    }
+}

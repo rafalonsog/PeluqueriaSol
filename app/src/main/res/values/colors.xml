@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Colores de los recursos de Android (la ventana antes de que Compose dibuje).
+
+    Android no deja usar desde aquí las constantes de Kotlin, así que estos
+    valores van aparte. Si cambias el fondo de la aplicación en ui/theme/Color.kt,
+    cambia también estos para que el arranque no dé un salto de color:
+        fondo_claro  = Crema        (Color.kt)
+        fondo_oscuro = AzulProfundo (Color.kt)
+-->
+<resources>
+    <color name="fondo_claro">#FFFBF7F1</color>
+    <color name="fondo_oscuro">#FF07203D</color>
+    <color name="ic_launcher_background">#FFFAF7F3</color>
+</resources>
