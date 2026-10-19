@@ -361,8 +361,9 @@ fun tamCifraDeResumen(valores: List<String>, anchoUtil: Dp? = null): Dp {
         else -> 15.dp
     }
     if (anchoUtil == null || masLargo == 0) return porLongitud
-    // Una letra ocupa de media media em (0,5) del tamaño de la letra.
-    val porAncho = anchoUtil / (masLargo * 0.5f)
+    // Una letra ocupa de media algo más de media em (0,55) del tamaño de la
+    // letra: así el importe más largo de la fila cabe entero.
+    val porAncho = anchoUtil / (masLargo * 0.55f)
     return minOf(porLongitud, porAncho).coerceAtLeast(12.dp)
 }
 
