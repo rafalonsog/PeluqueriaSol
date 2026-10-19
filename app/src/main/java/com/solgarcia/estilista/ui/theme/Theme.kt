@@ -39,6 +39,14 @@ data class ColoresMarca(
     val cristal: Color,
     /** Borde brillante del botón de cristal. */
     val cristalBorde: Color,
+    /** Canto de arriba del botón de cristal: donde entra la luz. */
+    val cristalBordeArriba: Color,
+    /** Canto de abajo del botón de cristal: donde se queda la sombra. */
+    val cristalBordeAbajo: Color,
+    /** Luz que entra por arriba dentro del cristal. */
+    val cristalBrillo: Color,
+    /** Sombra que se queda dentro abajo del cristal. */
+    val cristalSombra: Color,
     /** Letra del botón de cristal. */
     val cristalLetra: Color,
     val esOscuro: Boolean,
@@ -56,6 +64,10 @@ val ColoresMarcaClaro = ColoresMarca(
     linea = Arena,
     cristal = CristalClaro,
     cristalBorde = CristalBorde,
+    cristalBordeArriba = CristalBordeArriba,
+    cristalBordeAbajo = CristalBordeAbajo,
+    cristalBrillo = CristalBrillo,
+    cristalSombra = CristalSombra,
     cristalLetra = CristalLetraClara,
     esOscuro = false,
 )
@@ -72,6 +84,10 @@ val ColoresMarcaOscuro = ColoresMarca(
     linea = AzulVarianteOscura,
     cristal = CristalOscuro,
     cristalBorde = CristalBordeOscuro,
+    cristalBordeArriba = CristalBordeArribaOscuro,
+    cristalBordeAbajo = CristalBordeAbajoOscuro,
+    cristalBrillo = CristalBrillo,
+    cristalSombra = CristalSombra,
     cristalLetra = CristalLetraOscura,
     esOscuro = true,
 )

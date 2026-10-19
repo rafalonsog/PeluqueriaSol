@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -163,13 +164,36 @@ fun BotonFlotanteCristal(
         // 2) El velo del cristal.
         Box(Modifier.matchParentSize().background(marca.cristal))
 
-        // 3) El borde, el icono y el texto.
+        // 3) La luz: por arriba entra el brillo y por abajo se queda la sombra.
+        //     Es lo que hace que un panel se lea como cristal y no como un
+        //     botón.
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to marca.cristalBrillo,
+                    0.5f to Transparente,
+                    0.72f to Transparente,
+                    1f to marca.cristalSombra,
+                )
+            )
+        )
+
+        // 4) El borde con degradado (luz arriba, sombra abajo) y el contenido.
         Surface(
             onClick = onClick,
             shape = forma,
             color = Transparente,
             contentColor = marca.cristalLetra,
-            modifier = Modifier.border(BorderStroke(1.dp, marca.cristalBorde), forma),
+            modifier = Modifier.border(
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        0f to marca.cristalBordeArriba,
+                        1f to marca.cristalBordeAbajo,
+                    ),
+                ),
+                forma,
+            ),
         ) {
             Row(
                 modifier = Modifier

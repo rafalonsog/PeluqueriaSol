@@ -281,6 +281,30 @@ val CristalLetraClara = Color(0xFF12202E)
 /** Letra sobre el cristal en modo oscuro. */
 val CristalLetraOscura = Color(0xFF04203D)
 
+/**
+ * Las pistas que hacen que un panel parezca cristal y no un botón: la luz que
+ * entra por el canto de arriba, la sombra que se queda dentro abajo y el borde
+ * con degradado (brillante arriba, oscuro abajo).
+ */
+
+/** Brillo de la luz en el canto de arriba, en modo claro. */
+val CristalBordeArriba = Color(0xD9FFFFFF)
+
+/** Sombra en el canto de abajo, en modo claro. */
+val CristalBordeAbajo = Color(0x26000000)
+
+/** Brillo de la luz en el canto de arriba, en modo oscuro. */
+val CristalBordeArribaOscuro = Color(0x99FFFFFF)
+
+/** Sombra en el canto de abajo, en modo oscuro. */
+val CristalBordeAbajoOscuro = Color(0x33000000)
+
+/** Luz que entra por arriba dentro del cristal. */
+val CristalBrillo = Color(0x40FFFFFF)
+
+/** Sombra que se queda dentro abajo. */
+val CristalSombra = Color(0x1F000000)
+
 
 // ------------------------------------------------------------------ Otros ---
 
