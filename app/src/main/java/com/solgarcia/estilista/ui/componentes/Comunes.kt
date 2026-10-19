@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.solgarcia.estilista.datos.Cita
@@ -94,6 +96,7 @@ import com.solgarcia.estilista.ui.theme.LetraEstadoPendienteOscuro
 import com.solgarcia.estilista.ui.theme.LetraEstadoPorCobrar
 import com.solgarcia.estilista.ui.theme.LetraEstadoPorCobrarOscuro
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.ui.theme.tamFijo
 import com.solgarcia.estilista.util.buscarDirecciones
 import com.solgarcia.estilista.util.eurosSinSimbolo
 import com.solgarcia.estilista.util.hoyEpoch
@@ -341,6 +344,28 @@ fun importeMostrado(cita: Cita): String = when (cita.estado) {
     else -> "${eurosSinSimbolo(cita.importePrevistoCentimos)} €"
 }
 
+/**
+ * Tamaño de la cifra de las tarjetas de resumen.
+ *
+ * Es el **mismo para todas las tarjetas de una fila**, para que se vean
+ * iguales, y se calcula con el ancho que hay para que el importe más largo
+ * quepa sin cortarse (en las tarjetas estrechas de la agenda solo caben unas
+ * pocas letras).
+ */
+fun tamCifraDeResumen(valores: List<String>, anchoUtil: Dp? = null): Dp {
+    val masLargo = valores.maxOfOrNull { it.length } ?: 0
+    val porLongitud = when {
+        masLargo <= 6 -> 24.dp
+        masLargo <= 8 -> 20.dp
+        masLargo <= 11 -> 17.dp
+        else -> 15.dp
+    }
+    if (anchoUtil == null || masLargo == 0) return porLongitud
+    // Una letra ocupa de media media em (0,5) del tamaño de la letra.
+    val porAncho = anchoUtil / (masLargo * 0.5f)
+    return minOf(porLongitud, porAncho).coerceAtLeast(12.dp)
+}
+
 /** Tarjeta con una cifra destacada, para los resúmenes de arriba. */
 @Composable
 fun TarjetaDato(
@@ -349,32 +374,49 @@ fun TarjetaDato(
     modifier: Modifier = Modifier,
     color: Color? = null,
     rellena: Boolean = false,
+    tamCifra: Dp? = null,
 ) {
-    Card(
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = RoundedCornerShape(18.dp),
-    ) {
-        Column(
+    BoxWithConstraints(modifier = modifier) {
+        // El tamaño de la cifra lo pone la fila (para que todas las tarjetas de
+        // un resumen se vean iguales); si no, se calcula con la cifra.
+        val tam = tamCifra ?: when {
+            valor.length <= 6 -> 24.dp
+            valor.length <= 8 -> 20.dp
+            valor.length <= 11 -> 17.dp
+            else -> 15.dp
+        }
+        Card(
             modifier = Modifier
-                .then(if (rellena) Modifier.fillMaxWidth() else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .then(if (rellena) Modifier.fillMaxWidth() else Modifier.fillMaxWidth()),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            shape = RoundedCornerShape(18.dp),
         ) {
-            Text(
-                text = titulo.uppercase(),
-                style = com.solgarcia.estilista.ui.theme.EstiloEtiquetaCifra,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = valor,
-                style = com.solgarcia.estilista.ui.theme.EstiloCifraGrande,
-                color = color ?: MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = titulo.uppercase(),
+                    style = com.solgarcia.estilista.ui.theme.EstiloEtiquetaCifra,
+                    // Tamaño fijo: las tarjetas de resumen tienen el ancho contado y
+                    // con la letra grande los títulos se cortaban ("COBRA").
+                    fontSize = tamFijo(11.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = valor,
+                    style = com.solgarcia.estilista.ui.theme.EstiloCifraGrande,
+                    fontSize = tamFijo(tam),
+                    color = color ?: MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -606,10 +648,12 @@ fun FilaDato(
             text = etiqueta,
             style = if (destacada) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // La etiqueta reparte el espacio: si no, con la letra grande se
+            // queda sin sitio y las cifras se partían en varias líneas.
+            modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(12.dp))
         Row(
-            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -619,6 +663,9 @@ fun FilaDato(
                 fontWeight = if (destacada) FontWeight.Bold else FontWeight.Medium,
                 color = colorValor,
                 textAlign = TextAlign.End,
+                // Una cifra nunca se parte en dos líneas.
+                maxLines = 1,
+                softWrap = false,
             )
             if (alPulsar != null) {
                 Spacer(Modifier.width(6.dp))

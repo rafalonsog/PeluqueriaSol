@@ -49,6 +49,7 @@ import com.solgarcia.estilista.ui.componentes.IconoFecha
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.tamCifraDeResumen
 import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.ui.componentes.vibracionNormal
@@ -121,15 +122,18 @@ fun IngresosScreen(
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val tamCifra = tamCifraDeResumen(listOf(euros(total), euros(pendiente)))
                         TarjetaDato(
-                            titulo = "Cobrado en el mes",
+                            titulo = "Cobrado",
                             valor = euros(total),
                             modifier = Modifier.weight(1f),
+                            tamCifra = tamCifra,
                         )
                         TarjetaDato(
                             titulo = "Sin cobrar",
                             valor = euros(pendiente),
                             modifier = Modifier.weight(1f),
+                            tamCifra = tamCifra,
                         )
                     }
                 }
@@ -274,7 +278,7 @@ fun GastosScreen(
                 }
                 item {
                     TarjetaDato(
-                        titulo = "Gastado en el mes",
+                        titulo = "Gastado",
                         valor = euros(total),
                         modifier = Modifier.fillMaxWidth(),
                     )

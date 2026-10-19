@@ -40,6 +40,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.solgarcia.estilista.ui.theme.Transparente
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.ui.theme.tamFijo
 
 /**
  * Cristal de verdad.
@@ -207,7 +208,9 @@ fun BotonFlotanteCristal(
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                 )
-                Text(texto, style = MaterialTheme.typography.labelLarge)
+                // Tamaño fijo: el botón flotante tiene su sitio en la pantalla y
+                // con la letra grande se comía media lista.
+                Text(texto, style = MaterialTheme.typography.labelLarge, fontSize = tamFijo(14.dp))
             }
         }
     }

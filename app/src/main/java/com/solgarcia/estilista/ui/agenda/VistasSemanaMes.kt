@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,6 +59,7 @@ import com.solgarcia.estilista.ui.theme.Blanco
 import com.solgarcia.estilista.ui.theme.PlatinoClaro
 import com.solgarcia.estilista.ui.theme.Transparente
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.ui.theme.tamFijo
 import com.solgarcia.estilista.util.DIAS_SEMANA_CORTOS
 import com.solgarcia.estilista.util.FORMATO_DIA_MES
 import com.solgarcia.estilista.util.FORMATO_MES_LARGO
@@ -402,14 +404,16 @@ fun NavegadorPeriodo(
                     Text(
                         text = texto,
                         style = MaterialTheme.typography.titleMedium,
+                        fontSize = tamFijo(18.dp),
                         color = Blanco,
                         textAlign = TextAlign.Center,
                     )
-                    TextButton(onClick = onActual, modifier = Modifier.height(30.dp)) {
+                    TextButton(onClick = onActual, modifier = Modifier.heightIn(min = 30.dp)) {
                         Text(
                             text = textoActual,
                             color = PlatinoClaro,
                             style = MaterialTheme.typography.labelMedium,
+                            fontSize = tamFijo(12.dp),
                         )
                     }
                 }

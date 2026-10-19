@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.ui.theme.tamFijo
 
 /**
  * Cabecera común de todas las pantallas. Va en el azul de la marca en modo
@@ -36,6 +37,9 @@ fun BarraSuperior(
                 Text(
                     text = titulo,
                     style = MaterialTheme.typography.titleLarge,
+                    // Tamaño fijo: con la letra grande el título se cortaba
+                    // ("Sol García E...").
+                    fontSize = tamFijo(20.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -43,6 +47,7 @@ fun BarraSuperior(
                     Text(
                         text = subtitulo,
                         style = MaterialTheme.typography.labelMedium,
+                        fontSize = tamFijo(13.dp),
                         color = m.textoBarra.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

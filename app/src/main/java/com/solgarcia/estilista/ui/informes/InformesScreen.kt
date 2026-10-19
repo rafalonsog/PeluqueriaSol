@@ -43,6 +43,7 @@ import com.solgarcia.estilista.ui.componentes.FilaDato
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.tamCifraDeResumen
 import com.solgarcia.estilista.ui.componentes.TituloSeccion
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
@@ -103,32 +104,45 @@ fun InformesScreen(
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tamCifra = tamCifraDeResumen(
+                        listOf(euros(informe.ingresosCentimos), euros(informe.gastosCentimos))
+                    )
                     TarjetaDato(
                         titulo = "Ingresos",
                         valor = euros(informe.ingresosCentimos),
                         color = colorIngresos,
                         modifier = Modifier.weight(1f),
+                        tamCifra = tamCifra,
                     )
                     TarjetaDato(
                         titulo = "Gastos",
                         valor = euros(informe.gastosCentimos),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
+                        tamCifra = tamCifra,
                     )
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val tamCifra = tamCifraDeResumen(
+                        listOf(
+                            euros(informe.beneficioCentimos),
+                            euros(informe.pendienteCentimos),
+                        )
+                    )
                     TarjetaDato(
                         titulo = "Beneficio",
                         valor = euros(informe.beneficioCentimos),
                         color = colorBeneficio,
                         modifier = Modifier.weight(1f),
+                        tamCifra = tamCifra,
                     )
                     TarjetaDato(
                         titulo = "Sin cobrar",
                         valor = euros(informe.pendienteCentimos),
                         modifier = Modifier.weight(1f),
+                        tamCifra = tamCifra,
                     )
                 }
             }

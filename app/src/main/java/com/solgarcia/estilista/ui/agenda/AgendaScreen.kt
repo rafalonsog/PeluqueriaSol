@@ -3,12 +3,14 @@ package com.solgarcia.estilista.ui.agenda
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -50,6 +52,7 @@ import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.tamCifraDeResumen
 import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
@@ -60,6 +63,7 @@ import com.solgarcia.estilista.ui.theme.Transparente
 import com.solgarcia.estilista.ui.theme.EstadoCobrado
 import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.ui.theme.tamFijo
 import com.solgarcia.estilista.util.FORMATO_DIA_LARGO
 import com.solgarcia.estilista.util.aFecha
 import com.solgarcia.estilista.util.euros
@@ -230,19 +234,26 @@ fun NavegadorFecha(
                         text = if (esHoy) "HOY" else fecha.format(FORMATO_DIA_LARGO)
                             .substringBefore(",").uppercase(),
                         style = MaterialTheme.typography.labelMedium,
+                        fontSize = tamFijo(12.dp),
                         color = PlatinoClaro,
                     )
                     Text(
                         text = fecha.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.titleMedium,
+                        fontSize = tamFijo(18.dp),
                         color = Blanco,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!esHoy) {
-                        TextButton(onClick = onHoy, modifier = Modifier.height(30.dp)) {
-                            Text("Volver a hoy", color = PlatinoClaro, style = MaterialTheme.typography.labelMedium)
+                        TextButton(onClick = onHoy, modifier = Modifier.heightIn(min = 30.dp)) {
+                            Text(
+                                text = "Volver a hoy",
+                                color = PlatinoClaro,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontSize = tamFijo(12.dp),
+                            )
                         }
                     }
                 }
@@ -261,26 +272,38 @@ fun NavegadorFecha(
 @Composable
 fun TarjetasResumen(resumen: ResumenCitas, modifier: Modifier = Modifier) {
     val verde = if (marca.esOscuro) EstadoCobradoOscuro else EstadoCobrado
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TarjetaDato(
-            titulo = "Citas",
-            valor = resumen.total.toString(),
-            modifier = Modifier.weight(1f),
-        )
-        TarjetaDato(
-            titulo = "Cobrado",
-            valor = euros(resumen.cobradoCentimos),
-            color = verde,
-            modifier = Modifier.weight(1f),
-        )
-        TarjetaDato(
-            titulo = "Sin pagar",
-            valor = euros(resumen.pendienteCentimos),
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.weight(1f),
-        )
+    // Las tres tarjetas de la fila comparten el tamaño de la cifra: así se
+    // ven iguales. Y el tamaño se calcula con el ancho que hay, para que el
+    // importe más largo (el del mes) no se corte.
+    val cifras = listOf(
+        resumen.total.toString(),
+        euros(resumen.cobradoCentimos),
+        euros(resumen.pendienteCentimos),
+    )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val anchoUtil = (maxWidth - 16.dp) / 3 - 28.dp
+        val tamCifra = tamCifraDeResumen(cifras, anchoUtil)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TarjetaDato(
+                titulo = "Citas",
+                valor = cifras[0],
+                modifier = Modifier.weight(1f),
+                tamCifra = tamCifra,
+            )
+            TarjetaDato(
+                titulo = "Cobrado",
+                valor = cifras[1],
+                color = verde,
+                modifier = Modifier.weight(1f),
+                tamCifra = tamCifra,
+            )
+            TarjetaDato(
+                titulo = "Sin pagar",
+                valor = cifras[2],
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.weight(1f),
+                tamCifra = tamCifra,
+            )
+        }
     }
 }
