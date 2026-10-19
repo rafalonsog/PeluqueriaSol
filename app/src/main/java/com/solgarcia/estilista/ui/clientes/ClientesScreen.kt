@@ -44,8 +44,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cliente
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
+import com.solgarcia.estilista.ui.componentes.ContenidoCristal
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
@@ -56,6 +58,7 @@ import com.solgarcia.estilista.ui.theme.marca
 fun ClientesScreen(vm: ClientesViewModel, onNavegar: (String) -> Unit) {
     val busqueda by vm.busqueda.collectAsStateWithLifecycle()
     val clientes by vm.clientes.collectAsStateWithLifecycle()
+    val cristal = rememberCristal()
 
     Scaffold(
         topBar = {
@@ -69,6 +72,7 @@ fun ClientesScreen(vm: ClientesViewModel, onNavegar: (String) -> Unit) {
                 texto = "Nuevo cliente",
                 icono = Icons.Filled.Add,
                 onClick = { onNavegar(Rutas.editorCliente()) },
+                cristal = cristal,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.CLIENTES) { onNavegar(it.ruta) } },
@@ -108,12 +112,14 @@ fun ClientesScreen(vm: ClientesViewModel, onNavegar: (String) -> Unit) {
                     icono = Icons.Filled.Person,
                 )
             } else {
-                LazyColumn(
-                    contentPadding = Medidas.listaConBoton,
-                    verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-                ) {
-                    items(clientes, key = { it.id }) { cliente ->
-                        FilaCliente(cliente) { onNavegar(Rutas.editorCliente(cliente.id)) }
+                ContenidoCristal(cristal) {
+                    LazyColumn(
+                        contentPadding = Medidas.listaConBoton,
+                        verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+                    ) {
+                        items(clientes, key = { it.id }) { cliente ->
+                            FilaCliente(cliente) { onNavegar(Rutas.editorCliente(cliente.id)) }
+                        }
                     }
                 }
             }

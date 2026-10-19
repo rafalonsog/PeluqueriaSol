@@ -254,29 +254,29 @@ val TealTextoOscuro = Color(0xFF00382F)
 
 // ---------------------------------------------------------------- Cristal ---
 //
-//  Relleno, borde y letra del botón flotante con aspecto de cristal. Los
-//  colores son translúcidos, así que el fondo real es la mezcla de este
-//  relleno con lo que haya detrás. Están calculados para que la letra
-//  siempre tenga al menos 4,5:1 de contraste (WCAG 2.1, 1.4.3) con
-//  cualquiera de los fondos de la aplicación:
+//  Velo, borde y letra del botón flotante con aspecto de cristal. El botón
+//  deja ver el fondo de la pantalla **desenfocado de verdad** (ver Cristal.kt)
+//  y encima lleva este velo translúcido. Los colores están calculados para
+//  que la letra siempre tenga al menos 4,5:1 de contraste (WCAG 2.1, 1.4.3)
+//  con cualquiera de los fondos de la aplicación:
 //
-//    modo claro: azul marino al 70% con letra blanca  ->  peor caso 5,49:1
-//    modo oscuro: platino al 70% con letra oscura       ->  peor caso 7,11:1
+//    modo claro: velo blanco al 55% con letra oscura -> peor caso 4,91:1
+//    modo oscuro: velo platino al 55% con letra oscura -> peor caso 4,86:1
 
-/** Relleno del cristal en modo claro: azul marino translúcido (al 70%). */
-val CristalClaro = Color(0xB30B2C55)
+/** Velo del cristal en modo claro: blanco translúcido (al 55%). */
+val CristalClaro = Color(0x8CFFFFFF)
 
-/** Relleno del cristal en modo oscuro: platino translúcido (al 70%). */
-val CristalOscuro = Color(0xB3EDE6DA)
+/** Velo del cristal en modo oscuro: platino translúcido (al 55%). */
+val CristalOscuro = Color(0x8CEDE6DA)
 
-/** Borde del cristal: el brillo que hace el canto (blanco al 30%). */
-val CristalBorde = Color(0x4DFFFFFF)
+/** Borde del cristal en modo claro: una línea oscura muy fina. */
+val CristalBorde = Color(0x2412202E)
 
-/** Borde del cristal en modo oscuro: un poco más de brillo (blanco al 45%). */
-val CristalBordeOscuro = Color(0x73FFFFFF)
+/** Borde del cristal en modo oscuro: una línea clara muy fina. */
+val CristalBordeOscuro = Color(0x3DFFFFFF)
 
 /** Letra sobre el cristal en modo claro. */
-val CristalLetraClara = Color(0xFFFFFFFF)
+val CristalLetraClara = Color(0xFF12202E)
 
 /** Letra sobre el cristal en modo oscuro. */
 val CristalLetraOscura = Color(0xFF04203D)

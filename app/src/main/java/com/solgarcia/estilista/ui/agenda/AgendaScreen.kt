@@ -45,10 +45,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cita
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
+import com.solgarcia.estilista.ui.componentes.ContenidoCristal
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
 import com.solgarcia.estilista.ui.navegacion.Rutas
 import com.solgarcia.estilista.ui.navegacion.SeccionPrincipal
@@ -74,6 +76,7 @@ fun AgendaScreen(
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     var seleccionada by remember { mutableStateOf<Cita?>(null) }
     val fecha = dia.aFecha()
+    val cristal = rememberCristal()
 
     Scaffold(
         topBar = {
@@ -99,51 +102,54 @@ fun AgendaScreen(
                 texto = "Nueva cita",
                 icono = Icons.Filled.Add,
                 onClick = { onNavegar(Rutas.editorCita(fecha = dia)) },
+                cristal = cristal,
             )
         },
         bottomBar = {
             BarraInferior(SeccionPrincipal.AGENDA) { onNavegar(it.ruta) }
         },
     ) { relleno ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(relleno),
-            contentPadding = Medidas.listaConBoton,
-            verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-        ) {
-            item {
-                NavegadorFecha(
-                    fecha = fecha,
-                    onAnterior = vm::diaAnterior,
-                    onSiguiente = vm::diaSiguiente,
-                    onHoy = vm::irAHoy,
-                )
-            }
-            item { TarjetasResumen(vm.resumen(citas)) }
-
-            if (citas.isEmpty()) {
+        ContenidoCristal(cristal) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(relleno),
+                contentPadding = Medidas.listaConBoton,
+                verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+            ) {
                 item {
-                    SinDatos(
-                        "No hay citas para este día.\nPulsa «Nueva cita» para añadir una.",
-                        icono = Icons.Filled.EventAvailable,
+                    NavegadorFecha(
+                        fecha = fecha,
+                        onAnterior = vm::diaAnterior,
+                        onSiguiente = vm::diaSiguiente,
+                        onHoy = vm::irAHoy,
                     )
                 }
-            } else {
-                items(citas, key = { it.id }) { cita ->
-                    Column {
-                        TarjetaCita(
-                            cita = cita,
-                            nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
-                            onClick = { seleccionada = cita },
+                item { TarjetasResumen(vm.resumen(citas)) }
+
+                if (citas.isEmpty()) {
+                    item {
+                        SinDatos(
+                            "No hay citas para este día.\nPulsa «Nueva cita» para añadir una.",
+                            icono = Icons.Filled.EventAvailable,
                         )
-                        if (seSolapaConOtra(cita, citas)) {
-                            Text(
-                                text = "Se solapa con otra cita",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+                    }
+                } else {
+                    items(citas, key = { it.id }) { cita ->
+                        Column {
+                            TarjetaCita(
+                                cita = cita,
+                                nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
+                                onClick = { seleccionada = cita },
                             )
+                            if (seSolapaConOtra(cita, citas)) {
+                                Text(
+                                    text = "Se solapa con otra cita",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+                                )
+                            }
                         }
                     }
                 }

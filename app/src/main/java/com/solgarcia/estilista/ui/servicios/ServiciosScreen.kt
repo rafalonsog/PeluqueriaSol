@@ -40,11 +40,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Servicio
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
+import com.solgarcia.estilista.ui.componentes.ContenidoCristal
 import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.DialogoConfirmacion
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.rememberCristal
+import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.util.aCentimos
@@ -60,6 +63,7 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
     var crearNuevo by remember { mutableStateOf(false) }
     var aBorrar by remember { mutableStateOf<Servicio?>(null) }
     val vibrar = vibracionLigera()
+    val cristal = rememberCristal()
 
     Scaffold(
         topBar = {
@@ -74,6 +78,7 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
                 texto = "Nuevo servicio",
                 icono = Icons.Filled.Add,
                 onClick = { crearNuevo = true },
+                cristal = cristal,
             )
         },
     ) { relleno ->
@@ -82,50 +87,52 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
                 SinDatos("Todavía no hay servicios en el catálogo.")
             }
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(relleno),
-                contentPadding = Medidas.listaConBoton,
-                verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-            ) {
-                items(servicios, key = { it.id }) { servicio ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                // Al tocar la tarjeta de un servicio, vibración suave.
-                                vibrar()
-                                enEdicion = servicio
-                            },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    ) {
-                        Row(
+            ContenidoCristal(cristal) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(relleno),
+                    contentPadding = Medidas.listaConBoton,
+                    verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+                ) {
+                    items(servicios, key = { it.id }) { servicio ->
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clickable {
+                                    // Al tocar la tarjeta de un servicio, vibración suave.
+                                    vibrar()
+                                    enEdicion = servicio
+                                },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = servicio.nombre,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "${euros(servicio.precioCentimos)} · ${servicio.duracionMinutos} min",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (!servicio.activo) {
-                                Text(
-                                    text = "Inactivo",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = servicio.nombre,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "${euros(servicio.precioCentimos)} · ${servicio.duracionMinutos} min",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (!servicio.activo) {
+                                    Text(
+                                        text = "Inactivo",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }

@@ -426,56 +426,6 @@ fun TarjetaDestacada(
 }
 
 /**
- * Botón flotante con aspecto de cristal: relleno translúcido, un borde fino y
- * semitransparente y una sombra suave, para que parezca un panel de cristal
- * sobre la pantalla.
- *
- * El borde se dibuja **encima** del relleno (por eso no se usa el borde de la
- * [Surface], que queda debajo) y la sombra, por debajo, hace que el botón
- * parezca levitar.
- *
- * El relleno y la letra están calculados para que el texto siempre tenga al
- * menos 4,5:1 de contraste (WCAG AA) con cualquiera de los fondos de la app:
- * en modo claro el peor caso da 5,49:1 y en modo oscuro 7,11:1.
- */
-@Composable
-fun BotonFlotanteCristal(
-    texto: String,
-    icono: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val forma = RoundedCornerShape(percent = 50)
-    Surface(
-        onClick = onClick,
-        shape = forma,
-        color = Transparente,
-        contentColor = marca.cristalLetra,
-        modifier = modifier
-            // clip = false para que el borde de 1 dp se vea entero (el trazo
-            // se pinta centrado en el canto y, con recorte, se perdía la mitad).
-            .shadow(6.dp, forma, clip = false)
-            .background(marca.cristal, forma)
-            .border(BorderStroke(1.dp, marca.cristalBorde), forma),
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 56.dp)
-                .padding(start = 16.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                icono,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-            Text(texto, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-/**
  * Título de sección, con una rayita de color al lado.
  *
  * La rayita sale por defecto del color de la marca, pero se puede poner del

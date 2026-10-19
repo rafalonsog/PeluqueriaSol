@@ -40,6 +40,7 @@ import com.solgarcia.estilista.modelo.MetodoPago
 import com.solgarcia.estilista.ui.agenda.NavegadorPeriodo
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
+import com.solgarcia.estilista.ui.componentes.ContenidoCristal
 import com.solgarcia.estilista.ui.componentes.CampoSelector
 import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoApp
@@ -48,6 +49,7 @@ import com.solgarcia.estilista.ui.componentes.IconoFecha
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
+import com.solgarcia.estilista.ui.componentes.rememberCristal
 import com.solgarcia.estilista.ui.componentes.vibracionLigera
 import com.solgarcia.estilista.ui.componentes.vibracionNormal
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
@@ -78,6 +80,7 @@ fun IngresosScreen(
     var mostrarDialogo by remember { mutableStateOf(false) }
     var filaEnEdicion by remember { mutableStateOf<FilaIngreso?>(null) }
     val vibrar = vibracionLigera()
+    val cristal = rememberCristal()
 
     val filas = vm.filasDeIngresos(citas, rapidos, clientes)
     val total = filas.sumOf { it.importeCentimos }
@@ -94,92 +97,95 @@ fun IngresosScreen(
                 texto = "Ingreso rápido",
                 icono = Icons.Filled.Add,
                 onClick = { mostrarDialogo = true },
+                cristal = cristal,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.INGRESOS) { onNavegar(it.ruta) } },
     ) { relleno ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(relleno),
-            contentPadding = Medidas.listaConBoton,
-            verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-        ) {
-            item {
-                NavegadorPeriodo(
-                    texto = mes.format(FORMATO_MES_LARGO).replaceFirstChar { it.uppercase() },
-                    onAnterior = vm::mesAnterior,
-                    onSiguiente = vm::mesSiguiente,
-                    onActual = vm::irAlMesActual,
-                    textoActual = "Ir al mes actual",
-                )
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TarjetaDato(
-                        titulo = "Cobrado en el mes",
-                        valor = euros(total),
-                        modifier = Modifier.weight(1f),
-                    )
-                    TarjetaDato(
-                        titulo = "Sin cobrar",
-                        valor = euros(pendiente),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            if (filas.isEmpty()) {
+        ContenidoCristal(cristal) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(relleno),
+                contentPadding = Medidas.listaConBoton,
+                verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+            ) {
                 item {
-                    SinDatos(
-                        "No hay ingresos registrados en este mes.\n" +
-                            "Los cobros de las citas aparecen aquí al marcarlas como pagadas."
+                    NavegadorPeriodo(
+                        texto = mes.format(FORMATO_MES_LARGO).replaceFirstChar { it.uppercase() },
+                        onAnterior = vm::mesAnterior,
+                        onSiguiente = vm::mesSiguiente,
+                        onActual = vm::irAlMesActual,
+                        textoActual = "Ir al mes actual",
                     )
                 }
-            } else {
-                items(filas) { fila ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                // Al tocar la tarjeta de un cobro, vibración suave.
-                                vibrar()
-                                val cita = fila.cita
-                                if (cita != null) {
-                                    onNavegar(Rutas.AGENDA)
-                                } else {
-                                    filaEnEdicion = fila
-                                }
-                            },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    ) {
-                        Row(
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TarjetaDato(
+                            titulo = "Cobrado en el mes",
+                            valor = euros(total),
+                            modifier = Modifier.weight(1f),
+                        )
+                        TarjetaDato(
+                            titulo = "Sin cobrar",
+                            valor = euros(pendiente),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                if (filas.isEmpty()) {
+                    item {
+                        SinDatos(
+                            "No hay ingresos registrados en este mes.\n" +
+                                "Los cobros de las citas aparecen aquí al marcarlas como pagadas."
+                        )
+                    }
+                } else {
+                    items(filas) { fila ->
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clickable {
+                                    // Al tocar la tarjeta de un cobro, vibración suave.
+                                    vibrar()
+                                    val cita = fila.cita
+                                    if (cita != null) {
+                                        onNavegar(Rutas.AGENDA)
+                                    } else {
+                                        filaEnEdicion = fila
+                                    }
+                                },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = fila.concepto,
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = buildString {
+                                            append(fila.fecha.aFecha().format(FORMATO_FECHA_CORTA))
+                                            fila.detalle?.let { append(" · $it") }
+                                            fila.metodoPago?.let { append(" · ${it.etiqueta}") }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Text(
-                                    text = fila.concepto,
+                                    text = euros(fila.importeCentimos),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = buildString {
-                                        append(fila.fecha.aFecha().format(FORMATO_FECHA_CORTA))
-                                        fila.detalle?.let { append(" · $it") }
-                                        fila.metodoPago?.let { append(" · ${it.etiqueta}") }
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
-                            Text(
-                                text = euros(fila.importeCentimos),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
                         }
                     }
                 }
@@ -228,6 +234,7 @@ fun GastosScreen(
     var mostrarDialogo by remember { mutableStateOf(false) }
     var enEdicion by remember { mutableStateOf<Gasto?>(null) }
     val vibrar = vibracionLigera()
+    val cristal = rememberCristal()
 
     val total = gastos.sumOf { it.importeCentimos }
 
@@ -243,74 +250,77 @@ fun GastosScreen(
                 texto = "Nuevo gasto",
                 icono = Icons.Filled.Add,
                 onClick = { mostrarDialogo = true },
+                cristal = cristal,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.GASTOS) { onNavegar(it.ruta) } },
     ) { relleno ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(relleno),
-            contentPadding = Medidas.listaConBoton,
-            verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-        ) {
-            item {
-                NavegadorPeriodo(
-                    texto = mes.format(FORMATO_MES_LARGO).replaceFirstChar { it.uppercase() },
-                    onAnterior = vm::mesAnterior,
-                    onSiguiente = vm::mesSiguiente,
-                    onActual = vm::irAlMesActual,
-                    textoActual = "Ir al mes actual",
-                )
-            }
-            item {
-                TarjetaDato(
-                    titulo = "Gastado en el mes",
-                    valor = euros(total),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+        ContenidoCristal(cristal) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(relleno),
+                contentPadding = Medidas.listaConBoton,
+                verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+            ) {
+                item {
+                    NavegadorPeriodo(
+                        texto = mes.format(FORMATO_MES_LARGO).replaceFirstChar { it.uppercase() },
+                        onAnterior = vm::mesAnterior,
+                        onSiguiente = vm::mesSiguiente,
+                        onActual = vm::irAlMesActual,
+                        textoActual = "Ir al mes actual",
+                    )
+                }
+                item {
+                    TarjetaDato(
+                        titulo = "Gastado en el mes",
+                        valor = euros(total),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
-            if (gastos.isEmpty()) {
-                item { SinDatos("No hay gastos apuntados en este mes.") }
-            } else {
-                items(gastos, key = { it.id }) { gasto ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                // Al tocar la tarjeta de un gasto, vibración suave.
-                                vibrar()
-                                enEdicion = gasto
-                            },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    ) {
-                        Row(
+                if (gastos.isEmpty()) {
+                    item { SinDatos("No hay gastos apuntados en este mes.") }
+                } else {
+                    items(gastos, key = { it.id }) { gasto ->
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clickable {
+                                    // Al tocar la tarjeta de un gasto, vibración suave.
+                                    vibrar()
+                                    enEdicion = gasto
+                                },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = gasto.nombre.ifBlank { "Productos" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = listOfNotNull(
+                                            gasto.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                                            gasto.nota?.takeIf { it.isNotBlank() },
+                                        ).joinToString(" · "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Text(
-                                    text = gasto.nombre.ifBlank { "Productos" },
+                                    text = euros(gasto.importeCentimos),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = listOfNotNull(
-                                        gasto.fecha.aFecha().format(FORMATO_FECHA_CORTA),
-                                        gasto.nota?.takeIf { it.isNotBlank() },
-                                    ).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
                             }
-                            Text(
-                                text = euros(gasto.importeCentimos),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
                         }
                     }
                 }
