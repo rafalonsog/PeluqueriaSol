@@ -260,14 +260,14 @@ val TealTextoOscuro = Color(0xFF00382F)
 //  que la letra siempre tenga al menos 4,5:1 de contraste (WCAG 2.1, 1.4.3)
 //  con cualquiera de los fondos de la aplicación:
 //
-//    modo claro: velo blanco al 55% con letra oscura -> peor caso 4,91:1
-//    modo oscuro: velo platino al 55% con letra oscura -> peor caso 4,86:1
+//    modo claro: velo blanco al 65% con letra oscura  -> peor caso 6,78:1
+//    modo oscuro: velo platino al 78% con letra oscura -> peor caso 8,49:1
 
-/** Velo del cristal en modo claro: blanco translúcido (al 55%). */
-val CristalClaro = Color(0x8CFFFFFF)
+/** Velo del cristal en modo claro: blanco translúcido (al 65%). */
+val CristalClaro = Color(0xA6FFFFFF)
 
-/** Velo del cristal en modo oscuro: platino translúcido (al 55%). */
-val CristalOscuro = Color(0x8CEDE6DA)
+/** Velo del cristal en modo oscuro: platino translúcido (al 78%). */
+val CristalOscuro = Color(0xC7EDE6DA)
 
 /** Borde del cristal en modo claro: una línea oscura muy fina. */
 val CristalBorde = Color(0x2412202E)
