@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cliente
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
+import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.vibracionLigera
@@ -64,12 +65,10 @@ fun ClientesScreen(vm: ClientesViewModel, onNavegar: (String) -> Unit) {
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotanteCristal(
+                texto = "Nuevo cliente",
+                icono = Icons.Filled.Add,
                 onClick = { onNavegar(Rutas.editorCliente()) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Nuevo cliente") },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.CLIENTES) { onNavegar(it.ruta) } },

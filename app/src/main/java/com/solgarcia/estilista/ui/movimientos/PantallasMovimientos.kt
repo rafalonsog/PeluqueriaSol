@@ -39,6 +39,7 @@ import com.solgarcia.estilista.datos.IngresoRapido
 import com.solgarcia.estilista.modelo.MetodoPago
 import com.solgarcia.estilista.ui.agenda.NavegadorPeriodo
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
+import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
 import com.solgarcia.estilista.ui.componentes.CampoSelector
 import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoApp
@@ -89,12 +90,10 @@ fun IngresosScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotanteCristal(
+                texto = "Ingreso rápido",
+                icono = Icons.Filled.Add,
                 onClick = { mostrarDialogo = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Ingreso rápido") },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.INGRESOS) { onNavegar(it.ruta) } },
@@ -240,12 +239,10 @@ fun GastosScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotanteCristal(
+                texto = "Nuevo gasto",
+                icono = Icons.Filled.Add,
                 onClick = { mostrarDialogo = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Nuevo gasto") },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
             )
         },
         bottomBar = { BarraInferior(SeccionPrincipal.GASTOS) { onNavegar(it.ruta) } },

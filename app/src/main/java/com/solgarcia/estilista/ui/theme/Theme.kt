@@ -35,6 +35,12 @@ data class ColoresMarca(
     val tarjeta: Color,
     /** Línea suave para separar. */
     val linea: Color,
+    /** Relleno translúcido del botón con aspecto de cristal. */
+    val cristal: Color,
+    /** Borde brillante del botón de cristal. */
+    val cristalBorde: Color,
+    /** Letra del botón de cristal. */
+    val cristalLetra: Color,
     val esOscuro: Boolean,
 )
 
@@ -48,6 +54,9 @@ val ColoresMarcaClaro = ColoresMarca(
     degradadoFin = AzulVivo,
     tarjeta = Blanco,
     linea = Arena,
+    cristal = CristalClaro,
+    cristalBorde = CristalBorde,
+    cristalLetra = CristalLetraClara,
     esOscuro = false,
 )
 
@@ -61,6 +70,9 @@ val ColoresMarcaOscuro = ColoresMarca(
     degradadoFin = AzulVivo,
     tarjeta = AzulSuperficieOscura,
     linea = AzulVarianteOscura,
+    cristal = CristalOscuro,
+    cristalBorde = CristalBorde,
+    cristalLetra = CristalLetraOscura,
     esOscuro = true,
 )
 

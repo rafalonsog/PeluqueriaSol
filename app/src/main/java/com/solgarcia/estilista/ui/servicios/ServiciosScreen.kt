@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Servicio
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
+import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
 import com.solgarcia.estilista.ui.componentes.CampoTexto
 import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.DialogoConfirmacion
@@ -69,12 +70,10 @@ fun ServiciosScreen(onVolver: () -> Unit, vm: ServiciosViewModel) {
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotanteCristal(
+                texto = "Nuevo servicio",
+                icono = Icons.Filled.Add,
                 onClick = { crearNuevo = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Nuevo servicio") },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
             )
         },
     ) { relleno ->

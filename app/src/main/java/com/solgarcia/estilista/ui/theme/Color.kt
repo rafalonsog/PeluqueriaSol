@@ -252,6 +252,33 @@ val TealOscuro = Color(0xFF0B4A42)
 val TealTextoOscuro = Color(0xFF00382F)
 
 
+// ---------------------------------------------------------------- Cristal ---
+//
+//  Relleno, borde y letra del botón flotante con aspecto de cristal. Los
+//  colores son translúcidos, así que el fondo real es la mezcla de este
+//  relleno con lo que haya detrás. Están calculados para que la letra
+//  siempre tenga al menos 4,5:1 de contraste (WCAG 2.1, 1.4.3) con
+//  cualquiera de los fondos de la aplicación:
+//
+//    modo claro: azul marino al 70% con letra blanca  ->  peor caso 5,49:1
+//    modo oscuro: platino al 70% con letra oscura       ->  peor caso 7,11:1
+
+/** Relleno del cristal en modo claro: azul marino translúcido (al 70%). */
+val CristalClaro = Color(0xB30B2C55)
+
+/** Relleno del cristal en modo oscuro: platino translúcido (al 70%). */
+val CristalOscuro = Color(0xB3EDE6DA)
+
+/** Borde del cristal: el brillo que hace el canto (blanco al 30%). */
+val CristalBorde = Color(0x4DFFFFFF)
+
+/** Letra sobre el cristal en modo claro. */
+val CristalLetraClara = Color(0xFFFFFFFF)
+
+/** Letra sobre el cristal en modo oscuro. */
+val CristalLetraOscura = Color(0xFF04203D)
+
+
 // ------------------------------------------------------------------ Otros ---
 
 /** Para quitar el fondo de un componente sin borrarlo. */

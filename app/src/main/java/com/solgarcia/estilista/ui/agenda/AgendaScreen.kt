@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cita
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
+import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
@@ -94,12 +95,10 @@ fun AgendaScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            BotonFlotanteCristal(
+                texto = "Nueva cita",
+                icono = Icons.Filled.Add,
                 onClick = { onNavegar(Rutas.editorCita(fecha = dia)) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Nueva cita") },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = MaterialTheme.colorScheme.onSecondary,
             )
         },
         bottomBar = {

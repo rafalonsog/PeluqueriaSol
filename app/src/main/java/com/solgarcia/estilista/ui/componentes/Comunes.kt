@@ -1,6 +1,7 @@
 package com.solgarcia.estilista.ui.componentes
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -420,6 +423,34 @@ fun TarjetaDestacada(
             }
         }
     }
+}
+
+/**
+ * Botón flotante con aspecto de cristal: relleno translúcido, un brillo en el
+ * borde y la sombra de siempre, para que parezca un panel de cristal sobre la
+ * pantalla.
+ *
+ * El relleno y la letra están calculados para que el texto siempre tenga al
+ * menos 4,5:1 de contraste (WCAG AA) con cualquiera de los fondos de la app:
+ * en modo claro el peor caso da 5,49:1 y en modo oscuro 7,11:1.
+ */
+@Composable
+fun BotonFlotanteCristal(
+    texto: String,
+    icono: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val forma = FloatingActionButtonDefaults.extendedFabShape
+    ExtendedFloatingActionButton(
+        onClick = onClick,
+        icon = { Icon(icono, contentDescription = null) },
+        text = { Text(texto) },
+        containerColor = marca.cristal,
+        contentColor = marca.cristalLetra,
+        shape = forma,
+        modifier = modifier.border(1.dp, marca.cristalBorde, forma),
+    )
 }
 
 /**
