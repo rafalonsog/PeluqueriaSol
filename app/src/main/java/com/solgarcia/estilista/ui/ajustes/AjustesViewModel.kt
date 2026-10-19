@@ -117,7 +117,7 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
                 uri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
             return "No se ha podido guardar el permiso de esa carpeta. Prueba con otra."
         }
 

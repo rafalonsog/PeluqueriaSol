@@ -96,8 +96,9 @@ object CopiaDrive {
                 "No se ha podido crear el archivo en la carpeta de Drive.",
             )
 
-            escribirEnDestino(contexto, destino, libro)
-                ?: return ResultadoCopia.Fallo("No se ha podido escribir el archivo en Drive.")
+            if (!escribirEnDestino(contexto, destino, libro)) {
+                return ResultadoCopia.Fallo("No se ha podido escribir el archivo en Drive.")
+            }
 
             repositorio.marcarCopiaHecha()
             ResultadoCopia.Hecha(repositorio.ultimaCopia())
@@ -128,7 +129,8 @@ object CopiaDrive {
         return false
     }
 
-    /** Busca el archivo de la copia dentro de la carpeta. */    private fun buscarArchivo(contexto: Context, hijos: Uri): Uri? = try {
+    /** Busca el archivo de la copia dentro de la carpeta. */
+    private fun buscarArchivo(contexto: Context, hijos: Uri): Uri? = try {
         contexto.contentResolver.query(
             hijos,
             arrayOf(

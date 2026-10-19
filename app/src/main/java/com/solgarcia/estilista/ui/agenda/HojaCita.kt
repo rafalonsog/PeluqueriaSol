@@ -50,6 +50,7 @@ import com.solgarcia.estilista.ui.componentes.FilaDato
 import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.componentes.OpcionDialogo
 import com.solgarcia.estilista.ui.componentes.ubicacionMostrada
+import com.solgarcia.estilista.ui.componentes.sonidoAlTocar
 import com.solgarcia.estilista.ui.theme.EstadoCobrado
 import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.LetraEstadoCobrado
@@ -86,6 +87,7 @@ fun HojaCita(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sonidoAlTocar()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
         ) {

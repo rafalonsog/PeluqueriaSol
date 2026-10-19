@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import com.solgarcia.estilista.notificaciones.ProgramadorCopia
+import com.solgarcia.estilista.ui.componentes.sonidoAlTocar
 import com.solgarcia.estilista.ui.navegacion.Navegacion
 import com.solgarcia.estilista.ui.theme.EstilistaTheme
 import kotlinx.coroutines.launch
@@ -30,7 +31,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             EstilistaTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .sonidoAlTocar(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     Navegacion()

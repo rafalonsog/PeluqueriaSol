@@ -417,9 +417,20 @@ fun TarjetaDestacada(
     }
 }
 
-/** Título de sección, con una rayita platino al lado. */
+/**
+ * Título de sección, con una rayita de color al lado.
+ *
+ * La rayita sale por defecto del color de la marca, pero se puede poner del
+ * color que corresponda a lo que se está contando (por ejemplo, del mismo azul
+ * que las barras de «Por servicio»).
+ */
 @Composable
-fun TituloSeccion(texto: String, modifier: Modifier = Modifier, icono: ImageVector? = null) {
+fun TituloSeccion(
+    texto: String,
+    modifier: Modifier = Modifier,
+    icono: ImageVector? = null,
+    color: Color? = null,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -431,7 +442,7 @@ fun TituloSeccion(texto: String, modifier: Modifier = Modifier, icono: ImageVect
                 .width(4.dp)
                 .height(16.dp)
                 .clip(RoundedCornerShape(50))
-                .background(marca.platino)
+                .background(color ?: marca.platino)
         )
         Spacer(Modifier.width(8.dp))
         if (icono != null) {
@@ -511,7 +522,9 @@ fun DialogoApp(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shadowElevation = 12.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .sonidoAlTocar(),
         ) {
             Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

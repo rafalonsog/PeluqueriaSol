@@ -133,7 +133,7 @@ fun InformesScreen(
                 }
             }
 
-            item { TituloSeccion("Cómo se ha cobrado") }
+            item { TituloSeccion("Cómo se ha cobrado", color = colorIngresos) }
             item {
                 if (informe.porMetodo.isEmpty()) {
                     SinDatos("Todavía no hay cobros este mes.")
@@ -150,7 +150,7 @@ fun InformesScreen(
                 }
             }
 
-            item { TituloSeccion("Por servicio") }
+            item { TituloSeccion("Por servicio", color = AzulVivo) }
             item {
                 if (informe.porServicio.isEmpty()) {
                     SinDatos("Todavía no hay servicios cobrados este mes.")
@@ -167,7 +167,12 @@ fun InformesScreen(
                 }
             }
 
-            item { TituloSeccion("Comparación del beneficio con los meses anteriores") }
+            item {
+                TituloSeccion(
+                    "Comparación del beneficio con los meses anteriores",
+                    color = colorBeneficio,
+                )
+            }
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
