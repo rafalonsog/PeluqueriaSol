@@ -17,6 +17,9 @@ val FORMATO_DIA_LARGO: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d 
 val FORMATO_MES_LARGO: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", IDIOMA_ES)
 val FORMATO_DIA_SEMANA: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", IDIOMA_ES)
 
+/** Nombre del mes a secas y en minúscula: «septiembre». */
+val FORMATO_MES: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM", IDIOMA_ES)
+
 fun LocalDate.aEpochDay(): Long = toEpochDay()
 
 fun Long.aFecha(): LocalDate = LocalDate.ofEpochDay(this)

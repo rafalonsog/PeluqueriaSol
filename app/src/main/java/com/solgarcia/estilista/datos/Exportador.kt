@@ -17,6 +17,10 @@ import java.time.YearMonth
 /**
  * Prepara el libro de Excel con todos los datos y lo deja listo para
  * compartirlo (por ejemplo, subirlo a Google Drive o guardarlo en el móvil).
+ *
+ * El libro lleva dos partes: delante, las pestañas de la plantilla de
+ * facturación (una por mes, en el formato de siempre), que son las que se
+ * pueden volver a importar; y detrás, las pestañas de detalle de la aplicación.
  */
 object Exportador {
 
@@ -29,7 +33,7 @@ object Exportador {
         val gastos = repositorio.gastosTodosAhora()
         val nombresCliente = clientes.associate { it.id to it.nombre }
 
-        return listOf(
+        return PlantillaFacturacion.hojas(citas, nombresCliente) + listOf(
             hojaCitas(citas, nombresCliente),
             hojaIngresos(citas, nombresCliente),
             hojaIngresosRapidos(rapidos),

@@ -486,6 +486,15 @@ private fun DialogoImportacion(
                 )
             }
 
+            if (resultado.otras > 0) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "${resultado.otras} pestañas no eran de la plantilla y se han ignorado.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             if (resultado.avisos.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("Avisos", style = MaterialTheme.typography.titleSmall)

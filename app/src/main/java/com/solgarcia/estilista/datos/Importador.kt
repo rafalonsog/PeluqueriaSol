@@ -25,6 +25,7 @@ data class ResultadoImportacion(
     val meses: List<ResumenMes> = emptyList(),
     val clientesNuevos: List<String> = emptyList(),
     val vacias: Int = 0,
+    val otras: Int = 0,
     val avisos: List<String> = emptyList(),
     val error: String? = null,
 ) {
@@ -102,8 +103,17 @@ object Importador {
         val avisos = mutableListOf<String>()
         val vistasAhora = mutableMapOf<Clave, Int>()
         var vacias = 0
+        var otras = 0
 
         hojas.forEach { hoja ->
+            // En un libro exportado por la aplicación solo interesan las
+            // pestañas de la plantilla; las de detalle (Citas, Ingresos,
+            // Gastos…) se ignoran sin más.
+            if (!esDeLaPlantilla(hoja)) {
+                otras++
+                return@forEach
+            }
+
             val mes = mesDeLaHoja(hoja)
             if (mes == null) {
                 if (tieneDatos(hoja)) {
@@ -195,8 +205,18 @@ object Importador {
             meses = meses,
             clientesNuevos = clientesNuevos.distinct(),
             vacias = vacias,
+            otras = otras,
             avisos = resumir(avisos),
         )
+    }
+
+    /** ¿Es una pestaña de la plantilla? Se reconoce por su fila de títulos. */
+    private fun esDeLaPlantilla(hoja: HojaXlsx): Boolean {
+        val titulos = hoja.filas.firstOrNull() ?: return false
+        val nombre = celda(titulos, COLUMNA_NOMBRE).uppercase(Locale.ROOT)
+        val bizum = celda(titulos, COLUMNA_BIZUM).uppercase(Locale.ROOT)
+        val efectivo = celda(titulos, COLUMNA_EFECTIVO).uppercase(Locale.ROOT)
+        return nombre == "NOMBRE" && bizum.startsWith("BIZUM") && efectivo.startsWith("EFECTIVO")
     }
 
     // ------------------------------------------------------------------
