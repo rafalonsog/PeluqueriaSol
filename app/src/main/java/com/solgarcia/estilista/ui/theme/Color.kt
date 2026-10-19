@@ -272,6 +272,9 @@ val CristalOscuro = Color(0xB3EDE6DA)
 /** Borde del cristal: el brillo que hace el canto (blanco al 30%). */
 val CristalBorde = Color(0x4DFFFFFF)
 
+/** Borde del cristal en modo oscuro: un poco más de brillo (blanco al 45%). */
+val CristalBordeOscuro = Color(0x73FFFFFF)
+
 /** Letra sobre el cristal en modo claro. */
 val CristalLetraClara = Color(0xFFFFFFFF)
 

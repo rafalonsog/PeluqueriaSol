@@ -71,7 +71,7 @@ val ColoresMarcaOscuro = ColoresMarca(
     tarjeta = AzulSuperficieOscura,
     linea = AzulVarianteOscura,
     cristal = CristalOscuro,
-    cristalBorde = CristalBorde,
+    cristalBorde = CristalBordeOscuro,
     cristalLetra = CristalLetraOscura,
     esOscuro = true,
 )

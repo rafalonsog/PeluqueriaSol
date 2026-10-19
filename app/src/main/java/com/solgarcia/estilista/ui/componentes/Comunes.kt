@@ -1,5 +1,6 @@
 package com.solgarcia.estilista.ui.componentes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,8 +37,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -426,9 +426,13 @@ fun TarjetaDestacada(
 }
 
 /**
- * Botón flotante con aspecto de cristal: relleno translúcido, un brillo en el
- * borde y la sombra de siempre, para que parezca un panel de cristal sobre la
- * pantalla.
+ * Botón flotante con aspecto de cristal: relleno translúcido, un borde fino y
+ * semitransparente y una sombra suave, para que parezca un panel de cristal
+ * sobre la pantalla.
+ *
+ * El borde se dibuja **encima** del relleno (por eso no se usa el borde de la
+ * [Surface], que queda debajo) y la sombra, por debajo, hace que el botón
+ * parezca levitar.
  *
  * El relleno y la letra están calculados para que el texto siempre tenga al
  * menos 4,5:1 de contraste (WCAG AA) con cualquiera de los fondos de la app:
@@ -441,16 +445,34 @@ fun BotonFlotanteCristal(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val forma = FloatingActionButtonDefaults.extendedFabShape
-    ExtendedFloatingActionButton(
+    val forma = RoundedCornerShape(percent = 50)
+    Surface(
         onClick = onClick,
-        icon = { Icon(icono, contentDescription = null) },
-        text = { Text(texto) },
-        containerColor = marca.cristal,
-        contentColor = marca.cristalLetra,
         shape = forma,
-        modifier = modifier.border(1.dp, marca.cristalBorde, forma),
-    )
+        color = Transparente,
+        contentColor = marca.cristalLetra,
+        modifier = modifier
+            // clip = false para que el borde de 1 dp se vea entero (el trazo
+            // se pinta centrado en el canto y, con recorte, se perdía la mitad).
+            .shadow(6.dp, forma, clip = false)
+            .background(marca.cristal, forma)
+            .border(BorderStroke(1.dp, marca.cristalBorde), forma),
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 56.dp)
+                .padding(start = 16.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                icono,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Text(texto, style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
 
 /**
