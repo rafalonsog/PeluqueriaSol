@@ -99,6 +99,7 @@ fun InformesScreen(
                     onSiguiente = vm::mesSiguiente,
                     onActual = vm::irAlMesActual,
                     textoActual = "Ir al mes actual",
+                    esActual = mes == java.time.YearMonth.now(),
                 )
             }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,9 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solgarcia.estilista.datos.Cita
@@ -218,7 +220,7 @@ fun NavegadorFecha(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onAnterior) {
@@ -232,27 +234,68 @@ fun NavegadorFecha(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        text = if (esHoy) "HOY" else fecha.format(FORMATO_DIA_LARGO)
-                            .substringBefore(",").uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = tamFijo(12.dp),
-                        color = PlatinoClaro,
-                    )
-                    TextoDeFecha(
-                        texto = fecha.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase() },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Blanco,
-                        peso = FontWeight.SemiBold,
-                    )
-                    if (!esHoy) {
-                        TextButton(onClick = onHoy, modifier = Modifier.heightIn(min = 30.dp)) {
-                            Text(
-                                text = "Volver a hoy",
-                                color = PlatinoClaro,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontSize = tamFijo(12.dp),
-                            )
+                    // Si es hoy no hay botón: la etiqueta y la fecha se
+                    // centran como un bloque. Si no, la etiqueta, la fecha y
+                    // el botón llenan la tarjeta y la fecha queda centrada.
+                    if (esHoy) {
+                        Spacer(Modifier.height(Medidas.margenNavegador))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(Medidas.huecoNavegador),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (esHoy) "HOY" else fecha.format(FORMATO_DIA_LARGO)
+                                .substringBefore(",").uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = tamFijo(12.dp),
+                            lineHeight = tamFijo(14.dp),
+                            color = PlatinoClaro,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            // El hueco de la fecha crece con la letra del móvil.
+                            .height(24.dp * LocalDensity.current.fontScale),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextoDeFecha(
+                            texto = fecha.format(FORMATO_DIA_LARGO)
+                                .replaceFirstChar { it.uppercase() },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Blanco,
+                            peso = FontWeight.SemiBold,
+                        )
+                    }
+                    if (esHoy) {
+                        Spacer(Modifier.height(Medidas.margenNavegador))
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(Medidas.huecoNavegador),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TextButton(
+                                onClick = onHoy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(Medidas.huecoNavegador),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    text = "Volver a hoy",
+                                    color = PlatinoClaro,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontSize = tamFijo(12.dp),
+                                    lineHeight = tamFijo(14.dp),
+                                )
+                            }
                         }
                     }
                 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -118,6 +120,7 @@ fun SemanaScreen(
                     onSiguiente = vm::semanaSiguiente,
                     onActual = vm::irAHoy,
                     textoActual = "Ir a la semana actual",
+                    esActual = lunes == lunesDe(java.time.LocalDate.now()),
                 )
             }
             item { TarjetasResumen(resumen) }
@@ -241,6 +244,7 @@ fun MesScreen(
                 onSiguiente = vm::mesSiguiente,
                 onActual = vm::irAHoy,
                 textoActual = "Ir al mes actual",
+                esActual = mes == java.time.YearMonth.now(),
             )
             Spacer(Modifier.height(8.dp))
             TarjetasResumen(resumen)
@@ -371,6 +375,7 @@ fun NavegadorPeriodo(
     onSiguiente: () -> Unit,
     onActual: () -> Unit,
     textoActual: String,
+    esActual: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val m = marca
@@ -388,7 +393,7 @@ fun NavegadorPeriodo(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onAnterior) {
@@ -402,20 +407,51 @@ fun NavegadorPeriodo(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.weight(1f),
                 ) {
-                    TextoDeFecha(
-                        texto = texto,
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Blanco,
-                        peso = FontWeight.SemiBold,
-                    )
-                    TextButton(onClick = onActual, modifier = Modifier.heightIn(min = 30.dp)) {
-                        Text(
-                            text = textoActual,
-                            color = PlatinoClaro,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontSize = tamFijo(12.dp),
+                    // Si ya estamos en el periodo actual no se muestra el
+                    // botón y la fecha se centra sola. Si no, la fecha y el
+                    // botón van centrados como un bloque. En los dos casos la
+                    // tarjeta conserva el mismo alto.
+                    val hueco = if (esActual) Medidas.huecoNavegador else Medidas.margenNavegador
+                    Spacer(Modifier.height(hueco))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            // El hueco de la fecha crece con la letra del móvil.
+                            .height(24.dp * LocalDensity.current.fontScale),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextoDeFecha(
+                            texto = texto,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Blanco,
+                            peso = FontWeight.SemiBold,
                         )
                     }
+                    if (!esActual) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(Medidas.huecoNavegador),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TextButton(
+                                onClick = onActual,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(Medidas.huecoNavegador),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    text = textoActual,
+                                    color = PlatinoClaro,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontSize = tamFijo(12.dp),
+                                    lineHeight = tamFijo(14.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(hueco))
                 }
                 IconButton(onClick = onSiguiente) {
                     Icon(

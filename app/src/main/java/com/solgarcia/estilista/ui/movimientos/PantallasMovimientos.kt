@@ -120,6 +120,7 @@ fun IngresosScreen(
                         onSiguiente = vm::mesSiguiente,
                         onActual = vm::irAlMesActual,
                         textoActual = "Ir al mes actual",
+                        esActual = mes == java.time.YearMonth.now(),
                     )
                 }
                 item {
@@ -276,6 +277,7 @@ fun GastosScreen(
                         onSiguiente = vm::mesSiguiente,
                         onActual = vm::irAlMesActual,
                         textoActual = "Ir al mes actual",
+                        esActual = mes == java.time.YearMonth.now(),
                     )
                 }
                 item {

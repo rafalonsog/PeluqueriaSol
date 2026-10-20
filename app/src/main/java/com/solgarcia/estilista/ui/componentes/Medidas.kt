@@ -28,6 +28,19 @@ object Medidas {
     /** Separación entre un elemento y el siguiente. */
     val entreElementos = 8.dp
 
+    /**
+     * Alto de la franja que ocupa la acción de «Volver a hoy» o «Ir al mes
+     * actual» en la tarjeta del navegador de fechas.
+     */
+    val huecoNavegador = 16.dp
+
+    /**
+     * Margen que queda por encima y por debajo del bloque formado por la
+     * fecha y su acción. Al ser iguales, el bloque va centrado en la tarjeta
+     * y esta conserva el mismo alto de siempre.
+     */
+    val margenNavegador = 8.dp
+
     /** Lista de una pantalla con botón flotante. */
     val listaConBoton: PaddingValues
         get() = PaddingValues(

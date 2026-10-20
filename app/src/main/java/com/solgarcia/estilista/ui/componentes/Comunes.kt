@@ -392,6 +392,9 @@ fun TextoDeFecha(
             text = texto,
             style = MaterialTheme.typography.titleMedium,
             fontSize = tamFijo(tam),
+            // El alto de línea va con la letra de la fecha (si no, al agrandar
+            // la letra del móvil se cuela un hueco grande encima y debajo).
+            lineHeight = tamFijo(tam * 1.2f),
             fontWeight = peso,
             color = color,
             // Centrada en su recuadro: es lo que se ve en las tarjetas de día
