@@ -381,6 +381,7 @@ fun TextoDeFecha(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
     peso: FontWeight = FontWeight.Normal,
+    alineacion: TextAlign = TextAlign.Center,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val escala = LocalDensity.current.fontScale
@@ -393,8 +394,12 @@ fun TextoDeFecha(
             fontSize = tamFijo(tam),
             fontWeight = peso,
             color = color,
+            // Centrada en su recuadro: es lo que se ve en las tarjetas de día
+            // y de mes.
+            textAlign = alineacion,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
