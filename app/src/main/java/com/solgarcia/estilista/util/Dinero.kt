@@ -33,10 +33,33 @@ fun aCentimos(texto: String): Int? {
     val limpio = texto
         .replace("€", "")
         .replace(" ", "")
-        .replace(".", "")
-        .replace(',', '.')
         .trim()
     if (limpio.isEmpty()) return null
-    val numero = limpio.toBigDecimalOrNull() ?: return null
+
+    // En español lo normal es «12,50», pero algunos teclados escriben
+    // «12.50». Si hay un solo punto y detrás quedan una o dos cifras, es un
+    // decimal; si no, es un separador de miles.
+    val comas = limpio.count { it == ',' }
+    val puntos = limpio.count { it == '.' }
+    val ultimaComa = limpio.lastIndexOf(',')
+    val ultimoPunto = limpio.lastIndexOf('.')
+    val normalizado = when {
+        comas > 0 && puntos > 0 -> {
+            if (ultimaComa > ultimoPunto) {
+                limpio.replace(".", "").replace(',', '.')
+            } else {
+                limpio.replace(",", "")
+            }
+        }
+        comas > 0 -> {
+            if (comas == 1) limpio.replace(',', '.') else limpio.replace(",", "")
+        }
+        puntos > 0 -> {
+            val decimales = limpio.length - ultimoPunto - 1
+            if (puntos == 1 && decimales in 1..2) limpio else limpio.replace(".", "")
+        }
+        else -> limpio
+    }
+    val numero = normalizado.toBigDecimalOrNull() ?: return null
     return numero.multiply(BigDecimal(100)).setScale(0, RoundingMode.HALF_UP).toInt()
 }

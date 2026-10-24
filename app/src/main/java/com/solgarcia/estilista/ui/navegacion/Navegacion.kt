@@ -14,6 +14,8 @@ import com.solgarcia.estilista.ui.agenda.AgendaScreen
 import com.solgarcia.estilista.ui.agenda.AgendaViewModel
 import com.solgarcia.estilista.ui.agenda.MesScreen
 import com.solgarcia.estilista.ui.agenda.SemanaScreen
+import com.solgarcia.estilista.ui.actividad.EditorActividadScreen
+import com.solgarcia.estilista.ui.actividad.EditorActividadViewModel
 import com.solgarcia.estilista.ui.ajustes.AjustesScreen
 import com.solgarcia.estilista.ui.ajustes.AjustesViewModel
 import com.solgarcia.estilista.ui.cita.EditorCitaScreen
@@ -27,12 +29,15 @@ import com.solgarcia.estilista.ui.informes.InformesViewModel
 import com.solgarcia.estilista.ui.movimientos.GastosScreen
 import com.solgarcia.estilista.ui.movimientos.IngresosScreen
 import com.solgarcia.estilista.ui.movimientos.MovimientosViewModel
+import com.solgarcia.estilista.ui.recordatorios.HojaRecordatorios
+import com.solgarcia.estilista.ui.recordatorios.RecordatoriosViewModel
 import com.solgarcia.estilista.ui.servicios.ServiciosScreen
 import com.solgarcia.estilista.ui.servicios.ServiciosViewModel
 
 @Composable
-fun Navegacion() {
+fun Navegacion(recordatorios: RecordatoriosViewModel) {
     val controlador = rememberNavController()
+    val mostrarRecordatorios by recordatorios.visible.collectAsStateWithLifecycle()
 
     // La agenda se comparte entre la vista de día, la de semana y la de mes,
     // para no perder el día que se estaba mirando al cambiar de vista.
@@ -75,7 +80,11 @@ fun Navegacion() {
     NavHost(navController = controlador, startDestination = Rutas.AGENDA) {
 
         composable(Rutas.AGENDA) {
-            AgendaScreen(vm = agenda, onNavegar = navegar)
+            AgendaScreen(
+                vm = agenda,
+                onNavegar = navegar,
+                onAbrirRecordatorios = recordatorios::abrir,
+            )
         }
         composable(Rutas.SEMANA) {
             SemanaScreen(vm = agenda, onNavegar = navegar, onVolver = volverAAgenda)
@@ -152,6 +161,28 @@ fun Navegacion() {
             ServiciosScreen(vm = vm, onVolver = { controlador.popBackStack() })
         }
 
+        composable(
+            route = Rutas.EDITOR_ACTIVIDAD,
+            arguments = listOf(
+                navArgument("actividadId") {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                },
+                navArgument("fecha") {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                },
+            ),
+        ) { entrada ->
+            val vm: EditorActividadViewModel = viewModel()
+            EditorActividadScreen(
+                vm = vm,
+                actividadId = entrada.arguments?.getLong("actividadId") ?: -1L,
+                fechaArg = entrada.arguments?.getLong("fecha") ?: -1L,
+                onVolver = { controlador.popBackStack() },
+            )
+        }
+
         composable(Rutas.INGRESOS) {
             val vm: MovimientosViewModel = viewModel()
             IngresosScreen(vm = vm, onNavegar = navegar)
@@ -175,6 +206,19 @@ fun Navegacion() {
                 onIrAServicios = { controlador.navigate(Rutas.SERVICIOS) },
             )
         }
+    }
+
+    // La hoja vive fuera del NavHost: se puede abrir desde la agenda o desde el
+    // aviso del móvil sin duplicar rutas ni pantallas.
+    if (mostrarRecordatorios) {
+        HojaRecordatorios(
+            vm = recordatorios,
+            onCerrar = recordatorios::cerrar,
+            onEditarCliente = { clienteId ->
+                recordatorios.cerrar()
+                navegar(Rutas.editorCliente(clienteId))
+            },
+        )
     }
 }
 

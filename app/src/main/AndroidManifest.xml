@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Ubicación aproximada para ordenar las sugerencias de direcciones por
+         cercanía y pedir a los buscadores que prioricen la zona. No se guarda
+         en la app. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Permite que el aviso salte a la hora exacta. En Android 13+ USE_EXACT_ALARM
@@ -9,6 +13,12 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Android 11+ oculta las apps instaladas salvo que se declaren aquí.
+         Se necesita para comprobar que WhatsApp normal está instalado. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+    </queries>
 
     <application
         android:name=".EstilistaApp"

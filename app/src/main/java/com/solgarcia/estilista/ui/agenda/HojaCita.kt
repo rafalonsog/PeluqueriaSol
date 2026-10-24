@@ -1,5 +1,7 @@
 package com.solgarcia.estilista.ui.agenda
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.solgarcia.estilista.datos.Cita
+import com.solgarcia.estilista.datos.CitaServicio
 import com.solgarcia.estilista.datos.ModoBorradoSerie
 import com.solgarcia.estilista.modelo.EstadoCita
 import com.solgarcia.estilista.modelo.MetodoPago
@@ -50,6 +54,7 @@ import com.solgarcia.estilista.ui.componentes.DialogoApp
 import com.solgarcia.estilista.ui.componentes.EtiquetaEstado
 import com.solgarcia.estilista.ui.componentes.FilaDato
 import com.solgarcia.estilista.ui.componentes.citaAtrasada
+import com.solgarcia.estilista.ui.componentes.citaEnFuturo
 import com.solgarcia.estilista.ui.componentes.OpcionDialogo
 import com.solgarcia.estilista.ui.componentes.ubicacionMostrada
 import com.solgarcia.estilista.ui.componentes.sonidoAlTocar
@@ -60,10 +65,14 @@ import com.solgarcia.estilista.ui.theme.EstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.LetraEstadoCobrado
 import com.solgarcia.estilista.ui.theme.LetraEstadoCobradoOscuro
 import com.solgarcia.estilista.ui.theme.marca
+import com.solgarcia.estilista.util.FORMATO_DIA_LARGO
 import com.solgarcia.estilista.util.abrirEnMapa
 import com.solgarcia.estilista.util.aCentimos
+import com.solgarcia.estilista.util.aFecha
+import com.solgarcia.estilista.util.duracionLegible
 import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.eurosSinSimbolo
+import com.solgarcia.estilista.util.hoyEpoch
 import com.solgarcia.estilista.util.minutosAHora
 import kotlinx.coroutines.launch
 
@@ -73,6 +82,7 @@ import kotlinx.coroutines.launch
 fun HojaCita(
     cita: Cita,
     nombreCliente: String?,
+    servicios: List<CitaServicio> = emptyList(),
     onCerrar: () -> Unit,
     onEditar: () -> Unit,
     onPagar: (Int, MetodoPago) -> Unit,
@@ -86,11 +96,13 @@ fun HojaCita(
     var dialogoPago by remember { mutableStateOf(false) }
     var dialogoPendiente by remember { mutableStateOf(false) }
     var dialogoBorrar by remember { mutableStateOf(false) }
+    var avisoAntesDeEmpezar by remember { mutableStateOf<AccionCobro?>(null) }
 
     ModalBottomSheet(onDismissRequest = onCerrar, sheetState = estadoHoja) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .sonidoAlTocar()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
@@ -126,8 +138,45 @@ fun HojaCita(
                     )
                 }
             }
-            FilaDato("Duración", "${cita.duracionMinutos} min")
-            FilaDato("Importe previsto", euros(cita.importePrevistoCentimos))
+            if (servicios.size > 1) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Servicios",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                servicios.forEach { linea ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = linea.nombre,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = duracionLegible(linea.duracionMinutos),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = euros(linea.precioCentimos),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                FilaDato("Duración total", duracionLegible(cita.duracionMinutos))
+                FilaDato("Importe previsto", euros(cita.importePrevistoCentimos))
+            } else {
+                FilaDato("Duración", duracionLegible(cita.duracionMinutos))
+                FilaDato("Importe previsto", euros(cita.importePrevistoCentimos))
+            }
             if (cita.estado == EstadoCita.PAGADO) {
                 FilaDato(
                     etiqueta = "Cobrado",
@@ -163,7 +212,13 @@ fun HojaCita(
 
                 else -> {
                     Button(
-                        onClick = { dialogoPago = true },
+                        onClick = {
+                            if (citaEnFuturo(cita)) {
+                                avisoAntesDeEmpezar = AccionCobro.PAGAR
+                            } else {
+                                dialogoPago = true
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -172,7 +227,13 @@ fun HojaCita(
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { dialogoPendiente = true },
+                        onClick = {
+                            if (citaEnFuturo(cita)) {
+                                avisoAntesDeEmpezar = AccionCobro.PENDIENTE
+                            } else {
+                                dialogoPendiente = true
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.HourglassEmpty, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -237,6 +298,38 @@ fun HojaCita(
                 onPendiente(importe)
             },
         )
+    }
+
+    avisoAntesDeEmpezar?.let { accion ->
+        val consecuencia = when (accion) {
+            AccionCobro.PAGAR -> "como pagada"
+            AccionCobro.PENDIENTE -> "como pendiente de pago"
+        }
+        DialogoApp(
+            titulo = "La cita aún no ha empezado",
+            onCerrar = { avisoAntesDeEmpezar = null },
+            botonPrincipal = {
+                TextButton(
+                    onClick = {
+                        avisoAntesDeEmpezar = null
+                        when (accion) {
+                            AccionCobro.PAGAR -> dialogoPago = true
+                            AccionCobro.PENDIENTE -> dialogoPendiente = true
+                        }
+                    }
+                ) { Text("Continuar") }
+            },
+            botonSecundario = {
+                TextButton(onClick = { avisoAntesDeEmpezar = null }) { Text("Cancelar") }
+            },
+        ) {
+            Text(
+                text = "Es ${cuandoEsLaCita(cita)}. Si continúas, la cita se guardará " +
+                    "$consecuencia antes de que se realice. ¿Quieres continuar?",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 
     if (dialogoBorrar) {
@@ -409,6 +502,20 @@ fun TextoImporte(centimos: Int, modifier: Modifier = Modifier) {
     )
 }
 
+/** Acciones de cobro que avisan si la cita todavía no ha empezado. */
+private enum class AccionCobro { PAGAR, PENDIENTE }
+
+/** «hoy», «mañana» o la fecha larga, seguido de la hora de la cita. */
+private fun cuandoEsLaCita(cita: Cita): String {
+    val hoy = hoyEpoch()
+    val dia = when (cita.fecha) {
+        hoy -> "hoy"
+        hoy + 1 -> "mañana"
+        else -> "el ${cita.fecha.aFecha().format(FORMATO_DIA_LARGO)}"
+    }
+    return "$dia a las ${minutosAHora(cita.horaMinutos)}"
+}
+
 /**
  * Envuelve la hoja de la cita con las acciones ya conectadas al modelo de vista,
  * para no repetir lo mismo en la agenda del día, la semana y el mes.
@@ -422,9 +529,14 @@ fun HojaCitaConAcciones(
     onEditar: (Cita) -> Unit,
 ) {
     val alcance = rememberCoroutineScope()
+    var servicios by remember(cita.id) { mutableStateOf(emptyList<CitaServicio>()) }
+    LaunchedEffect(cita.id) {
+        servicios = vm.serviciosDeCita(cita.id)
+    }
     HojaCita(
         cita = cita,
         nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
+        servicios = servicios,
         onCerrar = onCerrar,
         onEditar = { onEditar(cita) },
         onPagar = { importe, metodo ->

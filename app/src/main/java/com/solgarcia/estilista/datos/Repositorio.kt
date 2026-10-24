@@ -1,8 +1,10 @@
 package com.solgarcia.estilista.datos
 
+import androidx.room.withTransaction
 import com.solgarcia.estilista.modelo.EstadoCita
 import com.solgarcia.estilista.modelo.MetodoPago
 import com.solgarcia.estilista.util.hoyEpoch
+import com.solgarcia.estilista.util.resumenDeServicios
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -21,7 +23,10 @@ class Repositorio(private val db: BaseDatos) {
     private val clientes = db.clienteDao()
     private val servicios = db.servicioDao()
     private val citas = db.citaDao()
+    private val citasServicios = db.citaServicioDao()
+    private val actividades = db.actividadDao()
     private val series = db.serieDao()
+    private val seriesServicios = db.serieServicioDao()
     private val ingresos = db.ingresoRapidoDao()
     private val gastos = db.gastoDao()
     private val ajustes = db.ajusteDao()
@@ -49,6 +54,43 @@ class Repositorio(private val db: BaseDatos) {
     fun observarCita(id: Long): Flow<Cita?> = citas.observarPorId(id)
 
     suspend fun cita(id: Long): Cita? = citas.porId(id)
+
+    suspend fun citasDelDiaAhora(fecha: Long): List<Cita> = citas.delDiaAhora(fecha)
+
+    /** Servicios de una cita, en el orden en que se añadieron. */
+    suspend fun serviciosDeCita(citaId: Long): List<CitaServicio> =
+        citasServicios.deCita(citaId)
+
+    /** Todos los servicios de cita, para exportarlos. */
+    suspend fun serviciosDeCitasTodosAhora(): List<CitaServicio> =
+        citasServicios.todasAhora()
+
+    /** Servicios de las citas de un intervalo, para los informes. */
+    fun observarServiciosDeCitasEnRango(desde: Long, hasta: Long): Flow<List<CitaServicio>> =
+        citasServicios.observarEnRango(desde, hasta)
+
+    /** Servicios que forman parte de una serie repetida. */
+    suspend fun serviciosDeSerie(serieId: Long): List<SerieServicio> =
+        seriesServicios.deSerie(serieId)
+
+    /** Citas pendientes de un día, para la hoja de recordatorios de WhatsApp. */
+    fun observarCitasPendientesDelDia(fecha: Long): Flow<List<Cita>> =
+        citas.observarPendientesDelDia(fecha)
+
+    /** Las pendientes de ese día que todavía no se han recordado. */
+    suspend fun citasPendientesSinRecordar(fecha: Long): List<Cita> =
+        citas.pendientesSinRecordarDelDia(fecha)
+
+    fun observarActividadesDelDia(fecha: Long): Flow<List<Actividad>> =
+        actividades.observarDia(fecha)
+
+    fun observarActividadesEnRango(desde: Long, hasta: Long): Flow<List<Actividad>> =
+        actividades.observarRango(desde, hasta)
+
+    suspend fun actividad(id: Long): Actividad? = actividades.porId(id)
+
+    suspend fun actividadesDelDiaAhora(fecha: Long): List<Actividad> =
+        actividades.delDiaAhora(fecha)
 
     fun observarCitasDeCliente(clienteId: Long): Flow<List<Cita>> =
         citas.observarDeCliente(clienteId)
@@ -100,6 +142,8 @@ class Repositorio(private val db: BaseDatos) {
 
     suspend fun citasTodasAhora(): List<Cita> = citas.todasAhora()
 
+    suspend fun actividadesTodasAhora(): List<Actividad> = actividades.todasAhora()
+
     suspend fun ingresosRapidosTodosAhora(): List<IngresoRapido> = ingresos.todosAhora()
 
     suspend fun gastosTodosAhora(): List<Gasto> = gastos.todosAhora()
@@ -110,11 +154,91 @@ class Repositorio(private val db: BaseDatos) {
     // Citas
     // ------------------------------------------------------------------
 
-    suspend fun guardarCitaSuelta(cita: Cita): Long =
-        if (cita.id == 0L) citas.insertar(cita) else {
+    /**
+     * Guarda una cita con sus servicios. Si no se pasan líneas, se conservan
+     * las que ya tuviera; si tampoco tiene, se crea una a partir del resumen de
+     * la propia cita (así siguen funcionando las importaciones antiguas).
+     */
+    suspend fun guardarCitaSuelta(
+        cita: Cita,
+        lineas: List<CitaServicio> = emptyList(),
+    ): Long = db.withTransaction {
+        val id = if (cita.id == 0L) {
+            citas.insertar(cita)
+        } else {
             citas.actualizar(cita)
             cita.id
         }
+        val actuales = citasServicios.deCita(id)
+        val finales = lineas
+            .ifEmpty { actuales }
+            .ifEmpty { lineasDeRespaldo(cita, id) }
+            .filter { it.nombre.isNotBlank() }
+        citasServicios.borrarDeCita(id)
+        if (finales.isNotEmpty()) {
+            citasServicios.insertarTodas(lineasParaCita(finales, id))
+        }
+        id
+    }
+
+    private fun lineasDeRespaldo(cita: Cita, citaId: Long = cita.id): List<CitaServicio> =
+        cita.tituloServicio.takeIf { it.isNotBlank() }?.let { nombre ->
+            listOf(
+                CitaServicio(
+                    citaId = citaId,
+                    servicioId = cita.servicioId,
+                    nombre = nombre,
+                    precioCentimos = cita.importePrevistoCentimos,
+                    duracionMinutos = cita.duracionMinutos,
+                    orden = 0,
+                )
+            )
+        } ?: emptyList()
+
+    private fun lineasParaCita(lineas: List<CitaServicio>, citaId: Long): List<CitaServicio> =
+        lineas.mapIndexed { indice, linea ->
+            linea.copy(
+                id = 0,
+                citaId = citaId,
+                nombre = linea.nombre.trim(),
+                precioCentimos = linea.precioCentimos.coerceAtLeast(0),
+                duracionMinutos = linea.duracionMinutos.coerceIn(5, 600),
+                orden = indice,
+            )
+        }
+
+    private fun lineasParaSerie(lineas: List<CitaServicio>, serieId: Long): List<SerieServicio> =
+        lineas.mapIndexed { indice, linea ->
+            SerieServicio(
+                serieId = serieId,
+                servicioId = linea.servicioId,
+                nombre = linea.nombre.trim(),
+                precioCentimos = linea.precioCentimos.coerceAtLeast(0),
+                duracionMinutos = linea.duracionMinutos.coerceIn(5, 600),
+                orden = indice,
+            )
+        }
+
+    /**
+     * Marca una cita como recordada por WhatsApp. Se guarda el momento para que
+     * la marca sobreviva al cierre de la app. Pasar null deshace la marca.
+     */
+    suspend fun marcarRecordatorio(cita: Cita, enviadoEn: Long? = System.currentTimeMillis()) {
+        citas.actualizarRecordatorio(cita.id, enviadoEn)
+    }
+
+    /** Guarda el teléfono corregido de una clienta sin tocar el resto de su ficha. */
+    suspend fun guardarTelefono(cliente: Cliente, telefono: String) {
+        clientes.actualizarTelefono(cliente.id, telefono)
+    }
+
+    suspend fun guardarActividad(actividad: Actividad): Long =
+        if (actividad.id == 0L) actividades.insertar(actividad) else {
+            actividades.actualizar(actividad)
+            actividad.id
+        }
+
+    suspend fun borrarActividad(actividad: Actividad) = actividades.borrar(actividad)
 
     /**
      * Crea una cita repetida: guarda la regla y genera de una vez las
@@ -133,30 +257,63 @@ class Repositorio(private val db: BaseDatos) {
         primerDia: Long,
         intervaloDias: Int,
         ocurrencias: Int,
-    ): Long {
+        lineas: List<CitaServicio> = emptyList(),
+    ): Long = db.withTransaction {
+        val lineasFinales = lineas
+            .ifEmpty {
+                listOf(
+                    CitaServicio(
+                        citaId = 0,
+                        servicioId = servicioId,
+                        nombre = tituloServicio,
+                        precioCentimos = importeCentimos,
+                        duracionMinutos = duracionMinutos,
+                        orden = 0,
+                    )
+                )
+            }
+            .filter { it.nombre.isNotBlank() }
+        val resumen = resumenDeServicios(lineasFinales.map { it.nombre })
+            .ifBlank { tituloServicio }
+        val duracionTotal = if (lineasFinales.isEmpty()) {
+            duracionMinutos
+        } else {
+            lineasFinales.sumOf { it.duracionMinutos }
+        }
+        val importeTotal = if (lineasFinales.isEmpty()) {
+            importeCentimos
+        } else {
+            lineasFinales.sumOf { it.precioCentimos }
+        }
+        val servicioPrincipal = lineasFinales.firstOrNull()?.servicioId ?: servicioId
+
         val serieId = series.insertar(
             SerieRecurrente(
                 clienteId = clienteId,
-                servicioId = servicioId,
-                tituloServicio = tituloServicio,
+                servicioId = servicioPrincipal,
+                tituloServicio = resumen,
                 intervaloDias = intervaloDias,
-                duracionMinutos = duracionMinutos,
+                duracionMinutos = duracionTotal,
                 horaMinutos = horaMinutos,
-                importeCentimos = importeCentimos,
+                importeCentimos = importeTotal,
                 ubicacion = ubicacion,
                 enCasa = enCasa,
                 notas = notas,
             )
         )
+        if (lineasFinales.isNotEmpty()) {
+            seriesServicios.insertarTodas(lineasParaSerie(lineasFinales, serieId))
+        }
+
         val nuevas = (0 until ocurrencias).map { indice ->
             Cita(
                 clienteId = clienteId,
-                servicioId = servicioId,
-                tituloServicio = tituloServicio,
+                servicioId = servicioPrincipal,
+                tituloServicio = resumen,
                 fecha = primerDia + indice.toLong() * intervaloDias,
                 horaMinutos = horaMinutos,
-                duracionMinutos = duracionMinutos,
-                importePrevistoCentimos = importeCentimos,
+                duracionMinutos = duracionTotal,
+                importePrevistoCentimos = importeTotal,
                 ubicacion = ubicacion,
                 enCasa = enCasa,
                 serieId = serieId,
@@ -164,113 +321,197 @@ class Repositorio(private val db: BaseDatos) {
                 notas = notas,
             )
         }
-        citas.insertarTodas(nuevas)
-        return serieId
+        val ids = citas.insertarTodas(nuevas)
+        ids.forEach { id ->
+            if (lineasFinales.isNotEmpty()) {
+                citasServicios.insertarTodas(lineasParaCita(lineasFinales, id))
+            }
+        }
+        serieId
     }
 
-    suspend fun editarCita(editada: Cita, modo: ModoEdicionSerie) {
-        val original = citas.porId(editada.id) ?: return
+    suspend fun editarCita(
+        editada: Cita,
+        lineas: List<CitaServicio> = emptyList(),
+        modo: ModoEdicionSerie,
+    ) {
+        db.withTransaction {
+            val original = citas.porId(editada.id) ?: return@withTransaction
+            val lineasOriginales = citasServicios.deCita(original.id)
+            val lineasFinales = lineas
+                .ifEmpty { lineasOriginales }
+                .ifEmpty { lineasDeRespaldo(editada, editada.id) }
+                .filter { it.nombre.isNotBlank() }
 
-        // Una cita suelta, o un cambio que solo afecta a esta: se separa de la serie.
-        if (original.serieId == null || modo == ModoEdicionSerie.SOLO_ESTA) {
-            citas.actualizar(editada.copy(serieId = null, posicionSerie = 0))
-            return
-        }
+            val cambiaHorario = editada.fecha != original.fecha ||
+                editada.horaMinutos != original.horaMinutos
+            // Si cambia la clienta, el recordatorio que se envió ya no corresponde
+            // a la persona que viene a la cita.
+            val reiniciarRecordatorio = cambiaHorario || editada.clienteId != original.clienteId
 
-        val serieId = original.serieId
-        val deLaSerie = citas.porSerie(serieId)
-
-        if (modo == ModoEdicionSerie.ESTA_Y_SIGUIENTES) {
-            val posteriores = deLaSerie.filter { it.posicionSerie >= original.posicionSerie }
-            posteriores.forEach { citas.borrar(it) }
-            val serie = series.porId(serieId)
-            series.actualizar(
-                (serie ?: return).copy(
-                    clienteId = editada.clienteId,
-                    servicioId = editada.servicioId,
-                    tituloServicio = editada.tituloServicio,
-                    duracionMinutos = editada.duracionMinutos,
-                    horaMinutos = editada.horaMinutos,
-                    importeCentimos = editada.importePrevistoCentimos,
-                    ubicacion = editada.ubicacion,
-                    enCasa = editada.enCasa,
-                    notas = editada.notas,
-                )
-            )
-            val intervalo = serie.intervaloDias
-            val regeneradas = posteriores.indices.map { indice ->
+            val conLineas = if (lineasFinales.isEmpty()) {
+                editada
+            } else {
                 editada.copy(
-                    id = 0,
-                    fecha = editada.fecha + indice.toLong() * intervalo,
-                    posicionSerie = original.posicionSerie + indice,
-                    estado = EstadoCita.PENDIENTE_REALIZAR,
-                    importeCobradoCentimos = null,
-                    metodoPago = null,
+                    servicioId = lineasFinales.first().servicioId,
+                    tituloServicio = resumenDeServicios(lineasFinales.map { it.nombre }),
+                    duracionMinutos = lineasFinales.sumOf { it.duracionMinutos },
+                    importePrevistoCentimos = lineasFinales.sumOf { it.precioCentimos },
                 )
             }
-            if (regeneradas.isNotEmpty()) citas.insertarTodas(regeneradas)
-            return
-        }
 
-        // TODA_LA_SERIE: se actualizan los datos de todas las ocurrencias futuras
-        // y se desplazan sus fechas si ha cambiado el día o la hora.
-        val deltaDias = editada.fecha - original.fecha
-        val deltaMinutos = editada.horaMinutos - original.horaMinutos
-        val hoy = hoyEpoch()
-
-        deLaSerie.forEach { ocurrencia ->
-            val esHistorica = ocurrencia.estado.esFinal && ocurrencia.fecha < hoy
-            if (esHistorica) return@forEach
-
-            var nueva = ocurrencia.copy(
-                clienteId = editada.clienteId,
-                servicioId = editada.servicioId,
-                tituloServicio = editada.tituloServicio,
-                duracionMinutos = editada.duracionMinutos,
-                importePrevistoCentimos = editada.importePrevistoCentimos,
-                ubicacion = editada.ubicacion,
-                enCasa = editada.enCasa,
-                notas = editada.notas,
-            )
-            if (ocurrencia.id != original.id || editada.fecha != original.fecha) {
-                nueva = nueva.copy(
-                    fecha = ocurrencia.fecha + deltaDias,
-                    horaMinutos = (ocurrencia.horaMinutos + deltaMinutos).coerceIn(0, 1439),
+            // Una cita suelta, o un cambio que solo afecta a esta: se separa de la serie.
+            if (original.serieId == null || modo == ModoEdicionSerie.SOLO_ESTA) {
+                citas.actualizar(
+                    conLineas.copy(
+                        serieId = null,
+                        posicionSerie = 0,
+                        // Si se mueve la cita, el recordatorio de la fecha anterior
+                        // ya no sirve y hay que volver a enviarlo.
+                        recordatorioEnviadoEn = if (reiniciarRecordatorio) {
+                            null
+                        } else {
+                            original.recordatorioEnviadoEn
+                        },
+                    )
                 )
+                citasServicios.borrarDeCita(conLineas.id)
+                if (lineasFinales.isNotEmpty()) {
+                    citasServicios.insertarTodas(lineasParaCita(lineasFinales, conLineas.id))
+                }
+                return@withTransaction
             }
-            citas.actualizar(nueva)
-        }
 
-        series.porId(serieId)?.let { serie ->
-            series.actualizar(
-                serie.copy(
-                    clienteId = editada.clienteId,
-                    servicioId = editada.servicioId,
-                    tituloServicio = editada.tituloServicio,
-                    duracionMinutos = editada.duracionMinutos,
-                    horaMinutos = editada.horaMinutos,
-                    importeCentimos = editada.importePrevistoCentimos,
-                    ubicacion = editada.ubicacion,
-                    enCasa = editada.enCasa,
-                    notas = editada.notas,
+            val serieId = original.serieId
+            val deLaSerie = citas.porSerie(serieId)
+
+            if (modo == ModoEdicionSerie.ESTA_Y_SIGUIENTES) {
+                val serie = series.porId(serieId) ?: return@withTransaction
+                val posteriores = deLaSerie.filter { it.posicionSerie >= original.posicionSerie }
+                posteriores.forEach { citasServicios.borrarDeCita(it.id) }
+                posteriores.forEach { citas.borrar(it) }
+                series.actualizar(
+                    serie.copy(
+                        clienteId = conLineas.clienteId,
+                        servicioId = conLineas.servicioId,
+                        tituloServicio = conLineas.tituloServicio,
+                        duracionMinutos = conLineas.duracionMinutos,
+                        horaMinutos = conLineas.horaMinutos,
+                        importeCentimos = conLineas.importePrevistoCentimos,
+                        ubicacion = conLineas.ubicacion,
+                        enCasa = conLineas.enCasa,
+                        notas = conLineas.notas,
+                    )
                 )
-            )
+                seriesServicios.borrarDeSerie(serieId)
+                if (lineasFinales.isNotEmpty()) {
+                    seriesServicios.insertarTodas(lineasParaSerie(lineasFinales, serieId))
+                }
+                val intervalo = serie.intervaloDias
+                val regeneradas = posteriores.indices.map { indice ->
+                    conLineas.copy(
+                        id = 0,
+                        fecha = conLineas.fecha + indice.toLong() * intervalo,
+                        posicionSerie = original.posicionSerie + indice,
+                        estado = EstadoCita.PENDIENTE_REALIZAR,
+                        importeCobradoCentimos = null,
+                        metodoPago = null,
+                        // Son citas nuevas en el calendario: sus recordatorios
+                        // vuelven a quedar pendientes.
+                        recordatorioEnviadoEn = null,
+                    )
+                }
+                val ids = if (regeneradas.isNotEmpty()) citas.insertarTodas(regeneradas) else emptyList()
+                ids.forEach { id ->
+                    if (lineasFinales.isNotEmpty()) {
+                        citasServicios.insertarTodas(lineasParaCita(lineasFinales, id))
+                    }
+                }
+                return@withTransaction
+            }
+
+            // TODA_LA_SERIE: se actualizan los datos de todas las ocurrencias futuras
+            // y se desplazan sus fechas si ha cambiado el día o la hora.
+            val deltaDias = conLineas.fecha - original.fecha
+            val deltaMinutos = conLineas.horaMinutos - original.horaMinutos
+            val hoy = hoyEpoch()
+
+            deLaSerie.forEach { ocurrencia ->
+                val esHistorica = ocurrencia.estado.esFinal && ocurrencia.fecha < hoy
+                if (esHistorica) return@forEach
+
+                var nueva = ocurrencia.copy(
+                    clienteId = conLineas.clienteId,
+                    servicioId = conLineas.servicioId,
+                    tituloServicio = conLineas.tituloServicio,
+                    duracionMinutos = conLineas.duracionMinutos,
+                    importePrevistoCentimos = conLineas.importePrevistoCentimos,
+                    ubicacion = conLineas.ubicacion,
+                    enCasa = conLineas.enCasa,
+                    notas = conLineas.notas,
+                    recordatorioEnviadoEn = if (reiniciarRecordatorio) {
+                        null
+                    } else {
+                        ocurrencia.recordatorioEnviadoEn
+                    },
+                )
+                if (cambiaHorario) {
+                    nueva = nueva.copy(
+                        fecha = ocurrencia.fecha + deltaDias,
+                        horaMinutos = (ocurrencia.horaMinutos + deltaMinutos).coerceIn(0, 1439),
+                    )
+                }
+                citas.actualizar(nueva)
+                citasServicios.borrarDeCita(ocurrencia.id)
+                if (lineasFinales.isNotEmpty()) {
+                    citasServicios.insertarTodas(lineasParaCita(lineasFinales, ocurrencia.id))
+                }
+            }
+
+            series.porId(serieId)?.let { serie ->
+                series.actualizar(
+                    serie.copy(
+                        clienteId = conLineas.clienteId,
+                        servicioId = conLineas.servicioId,
+                        tituloServicio = conLineas.tituloServicio,
+                        duracionMinutos = conLineas.duracionMinutos,
+                        horaMinutos = conLineas.horaMinutos,
+                        importeCentimos = conLineas.importePrevistoCentimos,
+                        ubicacion = conLineas.ubicacion,
+                        enCasa = conLineas.enCasa,
+                        notas = conLineas.notas,
+                    )
+                )
+                seriesServicios.borrarDeSerie(serieId)
+                if (lineasFinales.isNotEmpty()) {
+                    seriesServicios.insertarTodas(lineasParaSerie(lineasFinales, serieId))
+                }
+            }
         }
     }
 
     suspend fun borrarCita(cita: Cita, modo: ModoBorradoSerie = ModoBorradoSerie.SOLO_ESTA) {
-        val serieId = cita.serieId
-        if (serieId == null) {
-            citas.borrar(cita)
-            return
-        }
-        when (modo) {
-            ModoBorradoSerie.SOLO_ESTA -> citas.borrar(cita)
-            ModoBorradoSerie.ESTA_Y_SIGUIENTES ->
-                citas.borrarSerieDesde(serieId, cita.fecha, cita.horaMinutos)
-            ModoBorradoSerie.TODA_LA_SERIE -> {
-                citas.borrarTodaLaSerie(serieId)
-                series.desactivar(serieId)
+        db.withTransaction {
+            val serieId = cita.serieId
+            if (serieId == null) {
+                citasServicios.borrarDeCita(cita.id)
+                citas.borrar(cita)
+                return@withTransaction
+            }
+            when (modo) {
+                ModoBorradoSerie.SOLO_ESTA -> {
+                    citasServicios.borrarDeCita(cita.id)
+                    citas.borrar(cita)
+                }
+                ModoBorradoSerie.ESTA_Y_SIGUIENTES -> {
+                    citasServicios.borrarDeSerieDesde(serieId, cita.fecha, cita.horaMinutos)
+                    citas.borrarSerieDesde(serieId, cita.fecha, cita.horaMinutos)
+                }
+                ModoBorradoSerie.TODA_LA_SERIE -> {
+                    citasServicios.borrarDeSerie(serieId)
+                    citas.borrarTodaLaSerie(serieId)
+                    series.desactivar(serieId)
+                }
             }
         }
     }
@@ -355,6 +596,21 @@ class Repositorio(private val db: BaseDatos) {
     suspend fun guardarHoraDelAviso(minutos: Int) =
         ajustes.guardar(Ajuste(CLAVE_HORA_AVISO, minutos.toString()))
 
+    /** Hora del aviso de las citas de mañana. Es independiente del aviso diario. */
+    suspend fun horaDeRecordatorios(): Int {
+        val guardado = ajustes.porClave(CLAVE_HORA_RECORDATORIOS)?.valor?.toIntOrNull()
+        return guardado ?: HORA_RECORDATORIOS_POR_DEFECTO
+    }
+
+    fun observarHoraDeRecordatorios(): Flow<Int> =
+        ajustes.observar(CLAVE_HORA_RECORDATORIOS)
+            .map { ajuste ->
+                ajuste?.valor?.toIntOrNull() ?: HORA_RECORDATORIOS_POR_DEFECTO
+            }
+
+    suspend fun guardarHoraDeRecordatorios(minutos: Int) =
+        ajustes.guardar(Ajuste(CLAVE_HORA_RECORDATORIOS, minutos.toString()))
+
     // ------------------------------------------------------------------
     // Copia diaria en Google Drive
     // ------------------------------------------------------------------
@@ -427,6 +683,10 @@ class Repositorio(private val db: BaseDatos) {
     companion object {
         const val CLAVE_HORA_AVISO = "hora_aviso"
         const val HORA_AVISO_POR_DEFECTO = 21 * 60
+
+        const val CLAVE_HORA_RECORDATORIOS = "hora_recordatorios"
+        /** A las 18:00 de la víspera, con tiempo para cancelar o mover la cita. */
+        const val HORA_RECORDATORIOS_POR_DEFECTO = 18 * 60
 
         private const val CLAVE_COPIA_ACTIVA = "copia_activa"
         private const val CLAVE_COPIA_CARPETA = "copia_carpeta"

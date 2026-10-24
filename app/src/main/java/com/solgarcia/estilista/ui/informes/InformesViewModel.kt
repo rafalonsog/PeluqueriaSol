@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.solgarcia.estilista.EstilistaApp
 import com.solgarcia.estilista.datos.Cita
+import com.solgarcia.estilista.datos.CitaServicio
 import com.solgarcia.estilista.datos.Gasto
 import com.solgarcia.estilista.datos.IngresoRapido
 import com.solgarcia.estilista.modelo.EstadoCita
@@ -24,6 +25,7 @@ import java.time.YearMonth
 /** Todo lo que se leerá para calcular los informes de un mes concreto. */
 data class DatosInforme(
     val citas: List<Cita> = emptyList(),
+    val servicios: List<CitaServicio> = emptyList(),
     val rapidos: List<IngresoRapido> = emptyList(),
     val gastos: List<Gasto> = emptyList(),
 )
@@ -97,9 +99,12 @@ class InformesViewModel(app: Application) : AndroidViewModel(app) {
 
             combine(
                 repositorio.observarCitasEnRango(desde, hasta),
+                repositorio.observarServiciosDeCitasEnRango(desde, hasta),
                 repositorio.observarIngresosRapidos(desde, hasta),
                 repositorio.observarGastos(desde, hasta),
-            ) { citas, rapidos, gastos -> DatosInforme(citas, rapidos, gastos) }
+            ) { citas, servicios, rapidos, gastos ->
+                DatosInforme(citas, servicios, rapidos, gastos)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DatosInforme())
 
@@ -154,12 +159,31 @@ class InformesViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-        val porServicio = (cobradas.map { it.tituloServicio to (it.importeCobradoCentimos ?: 0) } +
-            rapidosDelMes.map { it.concepto to it.importeCentimos })
+        val lineasPorCita = datos.servicios.groupBy { it.citaId }
+        val conceptos = mutableListOf<Pair<String, Int>>()
+        cobradas.forEach { cita ->
+            val lineas = lineasPorCita[cita.id].orEmpty()
+            if (lineas.isEmpty()) {
+                conceptos += cita.tituloServicio to (cita.importeCobradoCentimos ?: 0)
+            } else {
+                lineas.forEach { linea ->
+                    conceptos += linea.nombre to linea.precioCentimos
+                }
+                // Si al cobrar se hizo un descuento o se ajustó el total, la
+                // suma de los servicios no coincide con lo cobrado. Se muestra
+                // aparte para que el desglose siga cuadrando con los ingresos.
+                val cobrado = cita.importeCobradoCentimos ?: 0
+                val ajuste = cobrado - lineas.sumOf { it.precioCentimos }
+                if (ajuste != 0) conceptos += "Ajuste" to ajuste
+            }
+        }
+        conceptos += rapidosDelMes.map { it.concepto to it.importeCentimos }
+        val porServicio = conceptos
             .groupBy({ it.first }, { it.second })
             .map { (nombre, importes) ->
                 ConceptoImporte(nombre = nombre, centimos = importes.sum(), numero = importes.size)
             }
+            .filter { it.centimos != 0 }
             .sortedByDescending { it.centimos }
 
         return InformeMes(

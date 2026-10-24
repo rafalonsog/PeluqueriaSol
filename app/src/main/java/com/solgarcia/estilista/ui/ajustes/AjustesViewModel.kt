@@ -17,8 +17,10 @@ import com.solgarcia.estilista.datos.ResultadoImportacion
 import com.solgarcia.estilista.notificaciones.Notificaciones
 import com.solgarcia.estilista.notificaciones.ProgramadorAviso
 import com.solgarcia.estilista.notificaciones.ProgramadorCopia
+import com.solgarcia.estilista.notificaciones.ProgramadorRecordatorios
 import com.solgarcia.estilista.util.RegistroFallos
 import com.solgarcia.estilista.util.RegistroVida
+import com.solgarcia.estilista.util.hoyEpoch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,13 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
             Repositorio.HORA_AVISO_POR_DEFECTO,
+        )
+
+    val horaRecordatorios: StateFlow<Int> = repositorio.observarHoraDeRecordatorios()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            Repositorio.HORA_RECORDATORIOS_POR_DEFECTO,
         )
 
     var exportando by mutableStateOf(false)
@@ -85,6 +94,11 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
         ProgramadorAviso.programar(getApplication(), minutos)
     }
 
+    suspend fun guardarHoraRecordatorios(minutos: Int) {
+        repositorio.guardarHoraDeRecordatorios(minutos)
+        ProgramadorRecordatorios.programar(getApplication(), minutos)
+    }
+
     // ------------------------------------------------------------------
     // Copia diaria en Google Drive
     // ------------------------------------------------------------------
@@ -118,6 +132,9 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         } catch (e: Exception) {
+            return "No se ha podido guardar el permiso de esa carpeta. Prueba con otra."
+        }
+        if (!CopiaDrive.carpetaLista(app, uri.toString())) {
             return "No se ha podido guardar el permiso de esa carpeta. Prueba con otra."
         }
 
@@ -167,6 +184,23 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
     /** Comprueba de verdad que las notificaciones llegan. */
     fun probarAviso(): Boolean = Notificaciones.mostrarPrueba(getApplication())
 
+    /**
+     * Comprueba el aviso de recordatorios y su enlace con la hoja de mañana.
+     * Respeta la misma condición que el aviso automático: solo se envía si hay
+     * alguna cita pendiente para mañana.
+     */
+    suspend fun probarRecordatorio(): ResultadoPruebaRecordatorio {
+        val manana = hoyEpoch() + 1
+        if (repositorio.citasPendientesSinRecordar(manana).isEmpty()) {
+            return ResultadoPruebaRecordatorio.SIN_CITAS
+        }
+        return if (Notificaciones.mostrarPruebaRecordatorio(getApplication())) {
+            ResultadoPruebaRecordatorio.ENVIADO
+        } else {
+            ResultadoPruebaRecordatorio.SIN_PERMISO
+        }
+    }
+
     fun permisoDeAvisosConcedido(): Boolean =
         Notificaciones.permisoConcedido(getApplication())
 
@@ -185,4 +219,11 @@ class AjustesViewModel(app: Application) : AndroidViewModel(app) {
     fun borrarRegistroDeVida() = RegistroVida.borrar(getApplication())
 
     val repositorioDeDatos: Repositorio get() = repositorio
+}
+
+/** Resultado de la prueba manual del aviso de recordatorios. */
+enum class ResultadoPruebaRecordatorio {
+    SIN_CITAS,
+    ENVIADO,
+    SIN_PERMISO,
 }

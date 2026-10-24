@@ -39,6 +39,10 @@ interface ClienteDao {
     @Update
     suspend fun actualizar(cliente: Cliente)
 
+    /** Corrige solo el teléfono, sin pisar otros cambios de la ficha. */
+    @Query("UPDATE clientes SET telefono = :telefono WHERE id = :id")
+    suspend fun actualizarTelefono(id: Long, telefono: String)
+
     @Delete
     suspend fun borrar(cliente: Cliente)
 }
@@ -83,6 +87,30 @@ interface CitaDao {
     @Query("SELECT * FROM citas WHERE id = :id")
     suspend fun porId(id: Long): Cita?
 
+    @Query("SELECT * FROM citas WHERE fecha = :fecha ORDER BY horaMinutos, id")
+    suspend fun delDiaAhora(fecha: Long): List<Cita>
+
+    /**
+     * Citas de un día que siguen pendientes de realizar, que son las que se
+     * recordarán por WhatsApp. Se ordenan por hora para enseñarlas en el mismo
+     * orden en que ocurrirán.
+     */
+    @Query(
+        "SELECT * FROM citas WHERE fecha = :fecha AND estado = 'PENDIENTE_REALIZAR' " +
+            "ORDER BY horaMinutos, id"
+    )
+    fun observarPendientesDelDia(fecha: Long): Flow<List<Cita>>
+
+    /**
+     * Las mismas citas, pero solo las que todavía no se han recordado. Es lo que
+     * se cuenta en el aviso de la víspera para no molestar si ya se hizo a mano.
+     */
+    @Query(
+        "SELECT * FROM citas WHERE fecha = :fecha AND estado = 'PENDIENTE_REALIZAR' " +
+            "AND recordatorioEnviadoEn IS NULL ORDER BY horaMinutos, id"
+    )
+    suspend fun pendientesSinRecordarDelDia(fecha: Long): List<Cita>
+
     @Query("SELECT * FROM citas WHERE clienteId = :clienteId ORDER BY fecha DESC, horaMinutos DESC")
     fun observarDeCliente(clienteId: Long): Flow<List<Cita>>
 
@@ -111,6 +139,10 @@ interface CitaDao {
     @Update
     suspend fun actualizar(cita: Cita)
 
+    /** Marca o deshace el recordatorio sin tocar el resto de la cita. */
+    @Query("UPDATE citas SET recordatorioEnviadoEn = :enviadoEn WHERE id = :id")
+    suspend fun actualizarRecordatorio(id: Long, enviadoEn: Long?)
+
     @Delete
     suspend fun borrar(cita: Cita)
 
@@ -131,6 +163,96 @@ interface CitaDao {
 
     @Query("SELECT * FROM citas ORDER BY fecha, horaMinutos")
     suspend fun todasAhora(): List<Cita>
+}
+
+@Dao
+interface CitaServicioDao {
+
+    @Query("SELECT * FROM cita_servicios WHERE citaId = :citaId ORDER BY orden, id")
+    suspend fun deCita(citaId: Long): List<CitaServicio>
+
+    @Query("SELECT * FROM cita_servicios ORDER BY citaId, orden, id")
+    suspend fun todasAhora(): List<CitaServicio>
+
+    /**
+     * Servicios de las citas de un intervalo. Se usa en los informes para poder
+     * desglosar los ingresos por servicio sin cargar toda la base de datos.
+     */
+    @Query(
+        "SELECT cs.* FROM cita_servicios cs " +
+            "INNER JOIN citas c ON c.id = cs.citaId " +
+            "WHERE c.fecha BETWEEN :desde AND :hasta ORDER BY c.fecha, c.horaMinutos, cs.orden"
+    )
+    fun observarEnRango(desde: Long, hasta: Long): Flow<List<CitaServicio>>
+
+    @Insert
+    suspend fun insertarTodas(lineas: List<CitaServicio>)
+
+    @Query("DELETE FROM cita_servicios WHERE citaId = :citaId")
+    suspend fun borrarDeCita(citaId: Long)
+
+    @Query("DELETE FROM cita_servicios WHERE citaId IN (SELECT id FROM citas WHERE serieId = :serieId)")
+    suspend fun borrarDeSerie(serieId: Long)
+
+    @Query(
+        "DELETE FROM cita_servicios WHERE citaId IN (" +
+            "SELECT id FROM citas WHERE serieId = :serieId " +
+            "AND (fecha > :fecha OR (fecha = :fecha AND horaMinutos >= :hora)))"
+    )
+    suspend fun borrarDeSerieDesde(serieId: Long, fecha: Long, hora: Int)
+}
+
+@Dao
+interface SerieServicioDao {
+
+    @Query("SELECT * FROM serie_servicios WHERE serieId = :serieId ORDER BY orden, id")
+    suspend fun deSerie(serieId: Long): List<SerieServicio>
+
+    @Insert
+    suspend fun insertarTodas(lineas: List<SerieServicio>)
+
+    @Query("DELETE FROM serie_servicios WHERE serieId = :serieId")
+    suspend fun borrarDeSerie(serieId: Long)
+}
+
+@Dao
+interface ActividadDao {
+
+    @Query(
+        "SELECT * FROM actividades WHERE fecha = :fecha " +
+            "ORDER BY todoElDia DESC, horaMinutos, id"
+    )
+    fun observarDia(fecha: Long): Flow<List<Actividad>>
+
+    @Query(
+        "SELECT * FROM actividades WHERE fecha BETWEEN :desde AND :hasta " +
+            "ORDER BY fecha, todoElDia DESC, horaMinutos, id"
+    )
+    fun observarRango(desde: Long, hasta: Long): Flow<List<Actividad>>
+
+    @Query("SELECT * FROM actividades WHERE id = :id")
+    fun observarPorId(id: Long): Flow<Actividad?>
+
+    @Query("SELECT * FROM actividades WHERE id = :id")
+    suspend fun porId(id: Long): Actividad?
+
+    @Query(
+        "SELECT * FROM actividades WHERE fecha = :fecha " +
+            "ORDER BY todoElDia DESC, horaMinutos, id"
+    )
+    suspend fun delDiaAhora(fecha: Long): List<Actividad>
+
+    @Query("SELECT * FROM actividades ORDER BY fecha, todoElDia DESC, horaMinutos, id")
+    suspend fun todasAhora(): List<Actividad>
+
+    @Insert
+    suspend fun insertar(actividad: Actividad): Long
+
+    @Update
+    suspend fun actualizar(actividad: Actividad)
+
+    @Delete
+    suspend fun borrar(actividad: Actividad)
 }
 
 @Dao

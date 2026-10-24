@@ -1,6 +1,8 @@
 package com.solgarcia.estilista.ui.agenda
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -37,22 +38,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solgarcia.estilista.R
+import com.solgarcia.estilista.datos.Actividad
 import com.solgarcia.estilista.datos.Cita
+import com.solgarcia.estilista.ui.actividad.HojaActividad
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
-import com.solgarcia.estilista.ui.componentes.BotonFlotanteCristal
 import com.solgarcia.estilista.ui.componentes.ContenidoCristal
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.TarjetaActividad
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.TarjetaDato
 import com.solgarcia.estilista.ui.componentes.TextoDeFecha
@@ -71,95 +77,156 @@ import com.solgarcia.estilista.ui.theme.tamFijo
 import com.solgarcia.estilista.util.FORMATO_DIA_LARGO
 import com.solgarcia.estilista.util.aFecha
 import com.solgarcia.estilista.util.euros
+import com.solgarcia.estilista.util.fechaLarga
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Pantalla principal: la agenda del día. */
 @Composable
 fun AgendaScreen(
     vm: AgendaViewModel,
     onNavegar: (String) -> Unit,
+    onAbrirRecordatorios: () -> Unit,
 ) {
     val dia by vm.dia.collectAsStateWithLifecycle()
     val citas by vm.citasDelDia.collectAsStateWithLifecycle()
+    val actividades by vm.actividadesDelDia.collectAsStateWithLifecycle()
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     var seleccionada by remember { mutableStateOf<Cita?>(null) }
+    var actividadSeleccionada by remember { mutableStateOf<Actividad?>(null) }
+    var menuNuevo by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
     val fecha = dia.aFecha()
     val cristal = rememberCristal()
 
     Scaffold(
         topBar = {
             BarraSuperior(
-                titulo = "Sol García Estilista",
-                subtitulo = fecha.format(FORMATO_DIA_LARGO)
-                    .replaceFirstChar { it.uppercase() },
+                titulo = "Sol Estilista",
+                subtitulo = fechaLarga(fecha),
                 acciones = {
-                    IconButton(onClick = { onNavegar(Rutas.SEMANA) }) {
+                    IconButton(onClick = {
+                        menuNuevo = false
+                        onAbrirRecordatorios()
+                    }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_whatsapp),
+                            contentDescription = "Recordatorios por WhatsApp",
+                        )
+                    }
+                    IconButton(onClick = {
+                        menuNuevo = false
+                        onNavegar(Rutas.SEMANA)
+                    }) {
                         Icon(Icons.Filled.CalendarViewWeek, contentDescription = "Vista semanal")
                     }
-                    IconButton(onClick = { onNavegar(Rutas.MES) }) {
+                    IconButton(onClick = {
+                        menuNuevo = false
+                        onNavegar(Rutas.MES)
+                    }) {
                         Icon(Icons.Filled.CalendarMonth, contentDescription = "Vista mensual")
                     }
-                    IconButton(onClick = { onNavegar(Rutas.AJUSTES) }) {
+                    IconButton(onClick = {
+                        menuNuevo = false
+                        onNavegar(Rutas.AJUSTES)
+                    }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Ajustes")
                     }
                 },
             )
         },
         floatingActionButton = {
-            BotonFlotanteCristal(
-                texto = "Nueva cita",
-                icono = Icons.Filled.Add,
-                onClick = { onNavegar(Rutas.editorCita(fecha = dia)) },
+            MenuNuevo(
+                abierto = menuNuevo,
+                onAlternar = { menuNuevo = !menuNuevo },
+                onCitaTrabajo = {
+                    menuNuevo = false
+                    onNavegar(Rutas.editorCita(fecha = dia))
+                },
+                onActividad = {
+                    menuNuevo = false
+                    onNavegar(Rutas.editorActividad(fecha = dia))
+                },
                 cristal = cristal,
             )
         },
         bottomBar = {
-            BarraInferior(SeccionPrincipal.AGENDA) { onNavegar(it.ruta) }
+            BarraInferior(SeccionPrincipal.AGENDA) {
+                menuNuevo = false
+                onNavegar(it.ruta)
+            }
         },
     ) { relleno ->
         ContenidoCristal(cristal) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(relleno),
-                contentPadding = Medidas.listaConBoton,
-                verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
-            ) {
-                item {
-                    NavegadorFecha(
-                        fecha = fecha,
-                        onAnterior = vm::diaAnterior,
-                        onSiguiente = vm::diaSiguiente,
-                        onHoy = vm::irAHoy,
-                    )
-                }
-                item { TarjetasResumen(vm.resumen(citas)) }
-
-                if (citas.isEmpty()) {
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(relleno),
+                    contentPadding = Medidas.listaConBoton,
+                    verticalArrangement = Arrangement.spacedBy(Medidas.entreElementos),
+                ) {
                     item {
-                        SinDatos(
-                            "No hay citas para este día.\nPulsa «Nueva cita» para añadir una.",
-                            icono = Icons.Filled.EventAvailable,
+                        NavegadorFecha(
+                            fecha = fecha,
+                            onAnterior = vm::diaAnterior,
+                            onSiguiente = vm::diaSiguiente,
+                            onHoy = vm::irAHoy,
                         )
                     }
-                } else {
-                    items(citas, key = { it.id }) { cita ->
-                        Column {
-                            TarjetaCita(
-                                cita = cita,
-                                nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
-                                onClick = { seleccionada = cita },
+                    item { TarjetasResumen(vm.resumen(citas)) }
+
+                    val entradas = entradasDe(citas, actividades)
+                    if (entradas.isEmpty()) {
+                        item {
+                            SinDatos(
+                                "No hay nada para este día.\nPulsa «Nuevo» para añadir una cita o una actividad.",
+                                icono = Icons.Filled.EventAvailable,
                             )
-                            if (seSolapaConOtra(cita, citas)) {
-                                Text(
-                                    text = "Se solapa con otra cita",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 14.dp, top = 2.dp),
-                                )
+                        }
+                    } else {
+                        items(entradas, key = { it.clave }) { entrada ->
+                            when (entrada) {
+                                is EntradaAgenda.Trabajo -> {
+                                    val cita = entrada.cita
+                                    Column {
+                                        TarjetaCita(
+                                            cita = cita,
+                                            nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
+                                            onClick = { seleccionada = cita },
+                                        )
+                                        if (seSolapaConOtra(cita, citas)) {
+                                            Text(
+                                                text = "Se solapa con otra cita",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(start = 14.dp, top = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                is EntradaAgenda.Personal -> {
+                                    TarjetaActividad(
+                                        actividad = entrada.actividad,
+                                        onClick = { actividadSeleccionada = entrada.actividad },
+                                    )
+                                }
                             }
                         }
                     }
+                }
+
+                // Tocar fuera del menú «Nuevo» lo cierra.
+                if (menuNuevo) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { menuNuevo = false },
+                    )
                 }
             }
         }
@@ -174,6 +241,21 @@ fun AgendaScreen(
             onEditar = { elegida ->
                 seleccionada = null
                 onNavegar(Rutas.editorCita(citaId = elegida.id))
+            },
+        )
+    }
+
+    actividadSeleccionada?.let { actividad ->
+        HojaActividad(
+            actividad = actividad,
+            onCerrar = { actividadSeleccionada = null },
+            onEditar = {
+                actividadSeleccionada = null
+                onNavegar(Rutas.editorActividad(actividadId = actividad.id))
+            },
+            onBorrar = {
+                actividadSeleccionada = null
+                alcance.launch { vm.borrarActividad(actividad) }
             },
         )
     }
@@ -265,8 +347,7 @@ fun NavegadorFecha(
                         contentAlignment = Alignment.Center,
                     ) {
                         TextoDeFecha(
-                            texto = fecha.format(FORMATO_DIA_LARGO)
-                                .replaceFirstChar { it.uppercase() },
+                            texto = fechaLarga(fecha),
                             modifier = Modifier.fillMaxWidth(),
                             color = Blanco,
                             peso = FontWeight.SemiBold,

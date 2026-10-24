@@ -4,10 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.util.Log
 import com.solgarcia.estilista.datos.BaseDatos
+import com.solgarcia.estilista.datos.CopiaDrive
 import com.solgarcia.estilista.datos.Repositorio
 import com.solgarcia.estilista.notificaciones.Notificaciones
 import com.solgarcia.estilista.notificaciones.ProgramadorAviso
 import com.solgarcia.estilista.notificaciones.ProgramadorCopia
+import com.solgarcia.estilista.notificaciones.ProgramadorRecordatorios
 import com.solgarcia.estilista.util.RegistroFallos
 import com.solgarcia.estilista.util.RegistroVida
 import kotlinx.coroutines.CoroutineScope
@@ -50,8 +52,17 @@ class EstilistaApp : Application() {
                 repositorio.sembrarCatalogoSiEsNecesario()
                 repositorio.retirarServicioTratamientoCapilar()
                 ProgramadorAviso.programar(this@EstilistaApp, repositorio.horaDelAviso())
-                // La copia de Drive solo se programa si está activada.
+                ProgramadorRecordatorios.programar(
+                    this@EstilistaApp,
+                    repositorio.horaDeRecordatorios(),
+                )
+                // La copia de Drive solo se programa si está activada. Antes de
+                // programarla se intenta recuperar el permiso de la carpeta:
+                // Android lo conserva al actualizar la app, pero si la lista de
+                // permisos aparece vacía, volver a pedirlo con la misma URI no
+                // molesta a la usuaria y evita tener que enlazarla de nuevo.
                 if (repositorio.copiaActiva()) {
+                    CopiaDrive.asegurarPermiso(this@EstilistaApp, repositorio.carpetaDeCopia())
                     ProgramadorCopia.programar(this@EstilistaApp)
                 } else {
                     ProgramadorCopia.cancelar(this@EstilistaApp)

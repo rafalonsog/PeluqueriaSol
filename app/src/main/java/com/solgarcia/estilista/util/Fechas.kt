@@ -26,6 +26,12 @@ fun LocalDate.aEpochDay(): Long = toEpochDay()
 
 fun Long.aFecha(): LocalDate = LocalDate.ofEpochDay(this)
 
+/** Fecha larga con la inicial en mayúscula: «Miércoles, 22 de octubre». */
+fun fechaLarga(fecha: LocalDate): String =
+    fecha.format(FORMATO_DIA_LARGO).replaceFirstChar { it.uppercase(IDIOMA_ES) }
+
+fun fechaLarga(fecha: Long): String = fechaLarga(fecha.aFecha())
+
 fun hoy(): LocalDate = LocalDate.now()
 
 fun hoyEpoch(): Long = LocalDate.now().toEpochDay()
@@ -36,6 +42,18 @@ fun minutosAHora(minutos: Int): String =
 
 /** Convierte una hora y unos minutos a minutos desde medianoche. */
 fun horaAMinutos(hora: Int, minuto: Int): Int = hora * 60 + minuto
+
+/** Duración legible: «45 min», «1 h» o «2 h 15 min». */
+fun duracionLegible(minutos: Int): String {
+    val total = minutos.coerceAtLeast(0)
+    val horas = total / 60
+    val resto = total % 60
+    return when {
+        horas == 0 -> "$resto min"
+        resto == 0 -> "$horas h"
+        else -> "$horas h $resto min"
+    }
+}
 
 /** Hora actual expresada en minutos desde medianoche. */
 fun minutosAhora(): Int = LocalTime.now().let { it.hour * 60 + it.minute }

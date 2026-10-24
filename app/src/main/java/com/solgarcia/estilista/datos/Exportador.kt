@@ -29,12 +29,16 @@ object Exportador {
         val clientes = repositorio.clientesAhora()
         val servicios = repositorio.serviciosTodosAhora()
         val citas = repositorio.citasTodasAhora()
+        val serviciosDeCitas = repositorio.serviciosDeCitasTodosAhora()
+        val actividades = repositorio.actividadesTodasAhora()
         val rapidos = repositorio.ingresosRapidosTodosAhora()
         val gastos = repositorio.gastosTodosAhora()
         val nombresCliente = clientes.associate { it.id to it.nombre }
 
         return PlantillaFacturacion.hojas(citas, nombresCliente) + listOf(
             hojaCitas(citas, nombresCliente),
+            hojaServiciosDeCitas(citas, serviciosDeCitas, nombresCliente),
+            hojaActividades(actividades),
             hojaIngresos(citas, nombresCliente),
             hojaIngresosRapidos(rapidos),
             hojaGastos(gastos),
@@ -69,6 +73,70 @@ object Exportador {
             )
         }
         return HojaExcel("Citas", filas)
+    }
+
+    /** Detalle de cada servicio de cada cita, para analizar por servicio. */
+    private fun hojaServiciosDeCitas(
+        citas: List<Cita>,
+        lineas: List<CitaServicio>,
+        nombresCliente: Map<Long, String>,
+    ): HojaExcel {
+        val filas = mutableListOf<List<Any?>>()
+        filas += listOf<Any?>(
+            "Fecha", "Hora", "Cliente", "Servicio", "Duración (min)", "Precio (€)",
+            "Nº", "Estado de la cita",
+        )
+        val porCita = lineas.groupBy { it.citaId }
+        citas.sortedWith(compareBy({ it.fecha }, { it.horaMinutos })).forEach { cita ->
+            val deCita = porCita[cita.id].orEmpty()
+            if (deCita.isEmpty()) {
+                filas += listOf<Any?>(
+                    cita.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                    minutosAHora(cita.horaMinutos),
+                    cita.clienteId?.let { nombresCliente[it] } ?: "Sin cliente",
+                    cita.tituloServicio,
+                    cita.duracionMinutos,
+                    cita.importePrevistoCentimos / 100.0,
+                    1,
+                    cita.estado.etiqueta,
+                )
+            } else {
+                deCita.forEachIndexed { indice, linea ->
+                    filas += listOf<Any?>(
+                        cita.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                        minutosAHora(cita.horaMinutos),
+                        cita.clienteId?.let { nombresCliente[it] } ?: "Sin cliente",
+                        linea.nombre,
+                        linea.duracionMinutos,
+                        linea.precioCentimos / 100.0,
+                        indice + 1,
+                        cita.estado.etiqueta,
+                    )
+                }
+            }
+        }
+        return HojaExcel("Servicios de citas", filas)
+    }
+
+    private fun hojaActividades(actividades: List<Actividad>): HojaExcel {
+        val filas = mutableListOf<List<Any?>>()
+        filas += listOf<Any?>(
+            "Fecha", "Hora", "Duración (min)", "Todo el día", "Título", "Categoría",
+            "Lugar", "Notas",
+        )
+        actividades.forEach { actividad ->
+            filas += listOf<Any?>(
+                actividad.fecha.aFecha().format(FORMATO_FECHA_CORTA),
+                if (actividad.todoElDia) "" else actividad.horaMinutos?.let { minutosAHora(it) },
+                if (actividad.todoElDia) null else actividad.duracionMinutos,
+                if (actividad.todoElDia) "Sí" else "No",
+                actividad.titulo,
+                actividad.categoria.etiqueta,
+                actividad.ubicacion,
+                actividad.notas,
+            )
+        }
+        return HojaExcel("Actividades", filas)
     }
 
     private fun hojaIngresos(

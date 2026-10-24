@@ -241,9 +241,14 @@ private fun DialogoServicio(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Disponible en el catálogo")
+            Text(
+                text = "Disponible en el catálogo",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+            )
             Switch(checked = activo, onCheckedChange = { activo = it })
         }
         if (onBorrar != null) {

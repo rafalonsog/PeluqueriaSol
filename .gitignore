@@ -15,3 +15,9 @@ local.properties
 # Documentación y notas personales (se quedan solo en local)
 /README.md
 /PLAN.md
+
+# Firma de la app (no subir)
+/keystore.properties
+/keystore/
+*.jks
+*.keystore

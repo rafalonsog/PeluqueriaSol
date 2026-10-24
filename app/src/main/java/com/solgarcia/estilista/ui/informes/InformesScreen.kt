@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -291,16 +291,17 @@ fun InformesScreen(
                         enabled = !exportando,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Filled.FileDownload, contentDescription = null)
+                        Icon(Icons.Filled.FileUpload, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(if (exportando) "Preparando el Excel…" else "Exportar a Excel")
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Se genera un único archivo con todas las pestañas (citas, ingresos, " +
-                            "ingresos rápidos, gastos, clientes, servicios y resumen). Desde el menú " +
-                            "que se abre puedes guardarlo en el móvil o subirlo a Google Drive.",
+                        text = "Se genera un único archivo con todas las pestañas (citas, servicios de " +
+                            "citas, ingresos, ingresos rápidos, gastos, clientes, catálogo de servicios " +
+                            "y resumen). Desde el menú que se abre puedes guardarlo en el móvil o " +
+                            "subirlo a Google Drive.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

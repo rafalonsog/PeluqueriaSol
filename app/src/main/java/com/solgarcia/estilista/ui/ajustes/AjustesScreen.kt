@@ -46,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solgarcia.estilista.R
 import com.solgarcia.estilista.datos.Exportador
 import com.solgarcia.estilista.datos.ResultadoImportacion
 import com.solgarcia.estilista.datos.ResumenMes
@@ -72,10 +74,13 @@ fun AjustesScreen(
     onIrAServicios: () -> Unit,
 ) {
     val horaAviso by vm.horaAviso.collectAsStateWithLifecycle()
+    val horaRecordatorios by vm.horaRecordatorios.collectAsStateWithLifecycle()
     val contexto = LocalContext.current
     val alcance = rememberCoroutineScope()
     var elegirHora by remember { mutableStateOf(false) }
+    var elegirHoraRecordatorios by remember { mutableStateOf(false) }
     var mensaje by remember { mutableStateOf<String?>(null) }
+    var mensajeRecordatorios by remember { mutableStateOf<String?>(null) }
     var mensajeCopia by remember { mutableStateOf<String?>(null) }
     var ultimoFallo by remember { mutableStateOf(vm.ultimoFallo()) }
     var registroVida by remember { mutableStateOf(vm.registroDeVida()) }
@@ -230,6 +235,69 @@ fun AjustesScreen(
             }
 
             Spacer(Modifier.height(20.dp))
+            TituloSeccion("Recordatorios de citas")
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "Un día antes, a la hora que elijas, la app te avisa de las citas " +
+                            "de mañana que siguen en «Pendiente». Desde ese aviso, o desde el " +
+                            "icono de chat de la agenda, puedes enviar el recordatorio por " +
+                            "WhatsApp a cada clienta.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    CampoSelector(
+                        etiqueta = "Hora del recordatorio",
+                        valor = minutosAHora(horaRecordatorios),
+                        icono = IconoHora,
+                        onClick = { elegirHoraRecordatorios = true },
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            alcance.launch {
+                                mensajeRecordatorios = when (vm.probarRecordatorio()) {
+                                    ResultadoPruebaRecordatorio.SIN_CITAS ->
+                                        "No hay citas pendientes por recordar para mañana, " +
+                                            "así que no se envía el aviso."
+                                    ResultadoPruebaRecordatorio.ENVIADO ->
+                                        "Aviso enviado. Tócalo para abrir la lista de citas " +
+                                            "de mañana."
+                                    ResultadoPruebaRecordatorio.SIN_PERMISO ->
+                                        "No se ha podido enviar el aviso. Revisa que las " +
+                                            "notificaciones de la app estén permitidas en los " +
+                                            "ajustes del móvil."
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_whatsapp),
+                            contentDescription = null,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Probar el aviso de citas")
+                    }
+
+                    mensajeRecordatorios?.let { texto ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = texto,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
             TituloSeccion("Catálogo")
             OutlinedButton(onClick = onIrAServicios, modifier = Modifier.fillMaxWidth()) {
                 Text("Gestionar servicios y precios")
@@ -257,7 +325,7 @@ fun AjustesScreen(
                 enabled = !vm.exportando,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Filled.FileDownload, contentDescription = null)
+                Icon(Icons.Filled.FileUpload, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (vm.exportando) "Preparando el Excel…" else "Exportar a Excel")
             }
@@ -283,7 +351,7 @@ fun AjustesScreen(
                 enabled = !vm.importando,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Filled.FileUpload, contentDescription = null)
+                Icon(Icons.Filled.FileDownload, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (vm.importando) "Leyendo el Excel…" else "Importar desde Excel")
             }
@@ -506,6 +574,21 @@ fun AjustesScreen(
                     } else {
                         "Listo. El próximo aviso será hoy a las ${minutosAHora(minutos)}."
                     }
+                }
+            },
+        )
+    }
+
+    if (elegirHoraRecordatorios) {
+        DialogoHora(
+            minutosIniciales = horaRecordatorios,
+            onCancelar = { elegirHoraRecordatorios = false },
+            onAceptar = { minutos ->
+                elegirHoraRecordatorios = false
+                alcance.launch {
+                    vm.guardarHoraRecordatorios(minutos)
+                    mensajeRecordatorios =
+                        "Listo. El aviso de las citas de mañana será a las ${minutosAHora(minutos)}."
                 }
             },
         )

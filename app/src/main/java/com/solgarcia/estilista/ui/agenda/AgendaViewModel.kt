@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.solgarcia.estilista.EstilistaApp
+import com.solgarcia.estilista.datos.Actividad
 import com.solgarcia.estilista.datos.Cita
+import com.solgarcia.estilista.datos.CitaServicio
 import com.solgarcia.estilista.datos.Cliente
 import com.solgarcia.estilista.datos.ModoBorradoSerie
 import com.solgarcia.estilista.modelo.EstadoCita
@@ -84,6 +86,22 @@ class AgendaViewModel(app: Application) : AndroidViewModel(app) {
             repositorio.observarCitasEnRango(mes.primerDia(), mes.ultimoDia())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val actividadesDelDia: StateFlow<List<Actividad>> =
+        _dia.flatMapLatest { repositorio.observarActividadesDelDia(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val actividadesDeLaSemana: StateFlow<List<Actividad>> =
+        _dia.flatMapLatest { fecha ->
+            val lunes = lunesDe(fecha.aFecha()).toEpochDay()
+            repositorio.observarActividadesEnRango(lunes, lunes + 6)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val actividadesDelMes: StateFlow<List<Actividad>> =
+        _dia.flatMapLatest { fecha ->
+            val mes = YearMonth.from(fecha.aFecha())
+            repositorio.observarActividadesEnRango(mes.primerDia(), mes.ultimoDia())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val clientes: StateFlow<Map<Long, Cliente>> =
         repositorio.observarClientes()
             .map { lista -> lista.associateBy { it.id } }
@@ -104,6 +122,13 @@ class AgendaViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun borrar(cita: Cita, modo: ModoBorradoSerie) = repositorio.borrarCita(cita, modo)
 
     suspend fun cita(id: Long): Cita? = repositorio.cita(id)
+
+    suspend fun serviciosDeCita(citaId: Long): List<CitaServicio> =
+        repositorio.serviciosDeCita(citaId)
+
+    suspend fun actividad(id: Long): Actividad? = repositorio.actividad(id)
+
+    suspend fun borrarActividad(actividad: Actividad) = repositorio.borrarActividad(actividad)
 
     /** Datos resumidos de un conjunto de citas, para las tarjetas de cabecera. */
     fun resumen(citas: List<Cita>): ResumenCitas {

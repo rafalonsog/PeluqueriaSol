@@ -16,6 +16,10 @@ object Rutas {
     fun editorCita(citaId: Long = -1L, fecha: Long = -1L, hora: Int = -1): String =
         "editor_cita?citaId=$citaId&fecha=$fecha&hora=$hora"
 
+    const val EDITOR_ACTIVIDAD = "editor_actividad?actividadId={actividadId}&fecha={fecha}"
+    fun editorActividad(actividadId: Long = -1L, fecha: Long = -1L): String =
+        "editor_actividad?actividadId=$actividadId&fecha=$fecha"
+
     const val EDITOR_CLIENTE = "editor_cliente?clienteId={clienteId}"
     fun editorCliente(clienteId: Long = -1L): String = "editor_cliente?clienteId=$clienteId"
 

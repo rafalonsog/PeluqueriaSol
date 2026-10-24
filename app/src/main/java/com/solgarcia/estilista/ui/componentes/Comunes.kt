@@ -1,5 +1,9 @@
 package com.solgarcia.estilista.ui.componentes
 
+import android.Manifest
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,10 +40,12 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -64,6 +71,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.solgarcia.estilista.datos.Cita
 import com.solgarcia.estilista.modelo.EstadoCita
 import com.solgarcia.estilista.ui.theme.Blanco
@@ -101,9 +110,12 @@ import com.solgarcia.estilista.ui.theme.LetraEstadoPorCobrarOscuro
 import com.solgarcia.estilista.ui.theme.marca
 import com.solgarcia.estilista.ui.theme.tamFijo
 import com.solgarcia.estilista.util.buscarDirecciones
+import com.solgarcia.estilista.util.duracionLegible
 import com.solgarcia.estilista.util.eurosSinSimbolo
 import com.solgarcia.estilista.util.hoyEpoch
+import com.solgarcia.estilista.util.tienePermisoUbicacion
 import com.solgarcia.estilista.util.minutosAHora
+import com.solgarcia.estilista.util.minutosAhora
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.delay
@@ -171,6 +183,16 @@ fun citaAtrasada(cita: Cita): Boolean {
         cita.fecha == hoy && cita.horaMinutos + cita.duracionMinutos <= minutos
     }
 }
+
+/**
+ * ¿La cita todavía no ha empezado? Se compara con su hora de inicio, no con el
+ * final: sirve para avisar antes de cobrarla o dejarla sin pagar por adelantado.
+ */
+fun citaEnFuturo(
+    cita: Cita,
+    hoy: Long = hoyEpoch(),
+    minutos: Int = minutosAhora(),
+): Boolean = cita.fecha > hoy || (cita.fecha == hoy && cita.horaMinutos > minutos)
 
 /**
  * Pastilla con el estado de la cita, pintada con el color lleno del estado
@@ -322,7 +344,7 @@ fun TarjetaCita(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EtiquetaEstado(cita.estado, atrasada = atrasada)
                         Spacer(Modifier.width(6.dp))
-                        Pastilla("${cita.duracionMinutos} min")
+                        Pastilla(duracionLegible(cita.duracionMinutos))
                     }
                 }
                 Spacer(Modifier.width(8.dp))
@@ -601,6 +623,10 @@ fun OpcionDialogo(
  * @param desplazable Si el contenido es un formulario largo, se desplaza
  *   dentro de la ventana. Se desactiva cuando el contenido ya trae su propia
  *   lista con desplazamiento (no se pueden anidar dos).
+ * @param anchoCompleto Si la ventana puede ocupar casi todo el ancho de la
+ *   pantalla. Se usa en el calendario, que necesita más sitio que el ancho
+ *   habitual de un diálogo.
+ * @param rellenoHorizontal Margen interior izquierdo y derecho del contenido.
  * @param contenido Cuerpo de la ventana.
  */
 @Composable
@@ -610,19 +636,48 @@ fun DialogoApp(
     botonPrincipal: @Composable RowScope.() -> Unit,
     botonSecundario: (@Composable RowScope.() -> Unit)? = { TextButton(onClick = onCerrar) { Text("Cancelar") } },
     desplazable: Boolean = true,
+    anchoCompleto: Boolean = false,
+    rellenoHorizontal: Dp = 20.dp,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onCerrar) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = 12.dp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .sonidoAlTocar(),
+    Dialog(
+        onDismissRequest = onCerrar,
+        properties = if (anchoCompleto) {
+            DialogProperties(usePlatformDefaultWidth = false)
+        } else {
+            DialogProperties()
+        },
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 10.dp)) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .then(
+                        if (anchoCompleto) {
+                            Modifier
+                                .widthIn(max = 460.dp)
+                                .fillMaxWidth()
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
+                    )
+                    .padding(horizontal = if (anchoCompleto) 8.dp else 0.dp)
+                    .sonidoAlTocar(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(
+                        start = rellenoHorizontal,
+                        end = rellenoHorizontal,
+                        top = 18.dp,
+                        bottom = 10.dp,
+                    )
+                ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -661,6 +716,7 @@ fun DialogoApp(
                     botonSecundario?.invoke(this)
                     botonPrincipal()
                 }
+                }
             }
         }
     }
@@ -689,12 +745,14 @@ fun FilaDato(
             text = etiqueta,
             style = if (destacada) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            // La etiqueta reparte el espacio: si no, con la letra grande se
-            // queda sin sitio y las cifras se partían en varias líneas.
-            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(12.dp))
+        // Margen pequeño entre la etiqueta y el valor.
+        Spacer(Modifier.width(10.dp))
         Row(
+            // El valor se queda con todo el ancho que deja la etiqueta. Así
+            // una dirección larga aprovecha la fila y, si no cabe, se recorta
+            // con puntos suspensivos sin empujar la etiqueta.
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -707,6 +765,8 @@ fun FilaDato(
                 // Una cifra nunca se parte en dos líneas.
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (alPulsar != null) {
                 Spacer(Modifier.width(6.dp))
@@ -799,9 +859,9 @@ fun CampoTexto(
 /**
  * Campo de dirección que va proponiendo direcciones mientras se escribe.
  *
- * Las sugerencias se piden a OpenStreetMap (gratuito y sin clave). Al tocar una,
- * se copia entera en el campo. Si no hay internet, se comporta como un campo
- * normal y la dirección se escribe a mano.
+ * Las sugerencias se piden a OpenStreetMap y al geocodificador del propio móvil
+ * (gratuitos y sin clave). Al tocar una, se copia entera en el campo. Si no hay
+ * internet, se comporta como un campo normal y la dirección se escribe a mano.
  */
 @Composable
 fun CampoDireccion(
@@ -818,9 +878,33 @@ fun CampoDireccion(
     var enfocado by remember { mutableStateOf(false) }
     // Se pone a true al elegir una sugerencia, para no volver a buscarla.
     var saltarBusqueda by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
+    val preferencias = remember(contexto) {
+        contexto.getSharedPreferences("busqueda_direcciones", Context.MODE_PRIVATE)
+    }
+    var permisoUbicacion by remember { mutableStateOf(tienePermisoUbicacion(contexto)) }
+    val pedirUbicacion = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { concedido ->
+        permisoUbicacion = concedido
+    }
     val vibrar = vibracionLigera()
 
-    LaunchedEffect(valor, enfocado) {
+    // El permiso se pide una sola vez, cuando ya se está escribiendo una
+    // dirección. Si se concede, las sugerencias se ordenan por cercanía; si
+    // no, se busca igual que antes.
+    LaunchedEffect(enfocado, valor) {
+        if (enfocado &&
+            valor.trim().length >= 4 &&
+            !permisoUbicacion &&
+            !preferencias.getBoolean("ubicacion_preguntada", false)
+        ) {
+            preferencias.edit().putBoolean("ubicacion_preguntada", true).apply()
+            pedirUbicacion.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+    }
+
+    LaunchedEffect(valor, enfocado, permisoUbicacion) {
         // Al salir del campo se quita la lista y se deja solo lo escrito.
         if (!enfocado) {
             saltarBusqueda = false
@@ -837,7 +921,7 @@ fun CampoDireccion(
         delay(500) // Se espera a que deje de escribir antes de preguntar.
         buscando = true
         try {
-            sugerencias = buscarDirecciones(valor)
+            sugerencias = buscarDirecciones(valor, contexto)
         } finally {
             buscando = false
         }
@@ -920,8 +1004,25 @@ fun CampoSelector(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     textoAccion: String? = "Cambiar",
+    ajustarTexto: Boolean = false,
 ) {
-    Box(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier) {
+        // El texto de un campo estrecho (la fecha comparte fila con la hora) se
+        // adapta al ancho disponible. Crece con la letra del móvil hasta donde
+        // cabe; si la letra es muy grande, se queda en el tamaño que entra para
+        // que la fecha no se corte.
+        val escala = LocalDensity.current.fontScale
+        val anchoTexto = (maxWidth - if (textoAccion == null) 72.dp else 148.dp)
+            .coerceAtLeast(1.dp)
+        val tamTexto = if (ajustarTexto) {
+            val porLetra = 16.dp * escala
+            // 0,55 em por carácter: una fecha dd/MM/yyyy cabe entera sin
+            // quedarse más pequeña de lo necesario cuando la letra es normal.
+            val porAncho = anchoTexto / (valor.length.coerceAtLeast(1) * 0.55f)
+            minOf(porLetra, porAncho).coerceAtLeast(10.dp)
+        } else {
+            null
+        }
         OutlinedTextField(
             value = valor,
             onValueChange = { },
@@ -937,6 +1038,14 @@ fun CampoSelector(
                         Text(it, fontSize = tamFijo(13.dp))
                     }
                 }
+            },
+            textStyle = if (tamTexto == null) {
+                LocalTextStyle.current
+            } else {
+                LocalTextStyle.current.copy(
+                    fontSize = tamFijo(tamTexto),
+                    lineHeight = tamFijo(tamTexto * 1.2f),
+                )
             },
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -981,41 +1090,53 @@ fun DialogoFecha(
         },
         botonSecundario = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
         desplazable = false,
+        anchoCompleto = true,
+        rellenoHorizontal = 8.dp,
     ) {
-        // El calendario de Android tiene un ancho fijo: con la letra grande del
-        // móvil los días se salían de la ventana. Aquí se dibuja con la letra
-        // normal, que es la de los números del calendario.
+        // El calendario de Android tiene un ancho fijo. Se le da una ventana
+        // más ancha para que quepa entero y, si la pantalla aún es estrecha,
+        // se reduce un poco para no cortar los días por la derecha.
         val densidad = LocalDensity.current
-        CompositionLocalProvider(
-            LocalDensity provides Density(densidad.density, 1f)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
         ) {
-            DatePicker(
-                state = estado,
-                title = null,
-                headline = null,
-                showModeToggle = false,
-                colors = DatePickerDefaults.colors(
-                    containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                    weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    navigationContentColor = MaterialTheme.colorScheme.onSurface,
-                    yearContentColor = MaterialTheme.colorScheme.onSurface,
-                    currentYearContentColor = MaterialTheme.colorScheme.primary,
-                    selectedYearContentColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedYearContainerColor = MaterialTheme.colorScheme.primary,
-                    dayContentColor = MaterialTheme.colorScheme.onSurface,
-                    selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
-                    selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                    todayContentColor = MaterialTheme.colorScheme.primary,
-                    todayDateBorderColor = MaterialTheme.colorScheme.primary,
-                    dividerColor = MaterialTheme.colorScheme.outlineVariant,
-                ),
-            )
+            val escalaAncho = if (maxWidth < 360.dp) {
+                (maxWidth / 360.dp).coerceIn(0.6f, 1f)
+            } else {
+                1f
+            }
+            CompositionLocalProvider(
+                LocalDensity provides Density(densidad.density * escalaAncho, 1f)
+            ) {
+                DatePicker(
+                    state = estado,
+                    title = null,
+                    headline = null,
+                    showModeToggle = false,
+                    colors = DatePickerDefaults.colors(
+                        containerColor = Color.Transparent,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        headlineContentColor = MaterialTheme.colorScheme.onSurface,
+                        weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        subheadContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        navigationContentColor = MaterialTheme.colorScheme.onSurface,
+                        yearContentColor = MaterialTheme.colorScheme.onSurface,
+                        currentYearContentColor = MaterialTheme.colorScheme.primary,
+                        selectedYearContentColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedYearContainerColor = MaterialTheme.colorScheme.primary,
+                        dayContentColor = MaterialTheme.colorScheme.onSurface,
+                        selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                        todayContentColor = MaterialTheme.colorScheme.primary,
+                        todayDateBorderColor = MaterialTheme.colorScheme.primary,
+                        dividerColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                )
             }
         }
     }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1146,6 +1267,103 @@ fun <T> DialogoSeleccionBuscable(
                     detalle = detalle(opcion),
                     onClick = { onElegir(opcion) },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Diálogo para elegir varios elementos de una lista con casillas. Se usa para
+ * añadir o quitar servicios de una cita.
+ */
+@Composable
+fun <T> DialogoSeleccionMultiple(
+    titulo: String,
+    opciones: List<T>,
+    etiqueta: (T) -> String,
+    detalle: (T) -> String?,
+    id: (T) -> Long,
+    seleccionados: Set<Long>,
+    onCancelar: () -> Unit,
+    onAceptar: (List<T>) -> Unit,
+) {
+    var busqueda by remember { mutableStateOf("") }
+    var elegidos by remember(seleccionados) { mutableStateOf(seleccionados) }
+    val filtradas = if (busqueda.isBlank()) {
+        opciones
+    } else {
+        val texto = busqueda.trim().lowercase()
+        opciones.filter { etiqueta(it).lowercase().contains(texto) }
+    }
+
+    DialogoApp(
+        titulo = titulo,
+        onCerrar = onCancelar,
+        botonPrincipal = {
+            TextButton(
+                onClick = { onAceptar(opciones.filter { id(it) in elegidos }) },
+                enabled = elegidos.isNotEmpty(),
+            ) { Text("Aplicar (${elegidos.size})") }
+        },
+        botonSecundario = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+        desplazable = false,
+    ) {
+        OutlinedTextField(
+            value = busqueda,
+            onValueChange = { busqueda = it },
+            label = { Text("Buscar") },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+        )
+        if (filtradas.isEmpty()) {
+            SinDatos("No hay servicios disponibles.", icono = Icons.Filled.Search)
+        } else {
+            LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                items(filtradas) { opcion ->
+                    val elegido = id(opcion) in elegidos
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                elegidos = if (elegido) {
+                                    elegidos - id(opcion)
+                                } else {
+                                    elegidos + id(opcion)
+                                }
+                            }
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = elegido, onCheckedChange = null)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp),
+                        ) {
+                            Text(
+                                text = etiqueta(opcion),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            detalle(opcion)?.takeIf { it.isNotBlank() }?.let { texto ->
+                                Text(
+                                    text = texto,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,12 +48,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solgarcia.estilista.datos.Actividad
 import com.solgarcia.estilista.datos.Cita
+import com.solgarcia.estilista.ui.actividad.HojaActividad
 import com.solgarcia.estilista.ui.componentes.BarraSuperior
 import com.solgarcia.estilista.ui.componentes.Medidas
 import com.solgarcia.estilista.ui.componentes.SinDatos
+import com.solgarcia.estilista.ui.componentes.TarjetaActividad
 import com.solgarcia.estilista.ui.componentes.TarjetaCita
 import com.solgarcia.estilista.ui.componentes.TextoDeFecha
+import com.solgarcia.estilista.ui.componentes.colorActividad
 import com.solgarcia.estilista.ui.componentes.colorDeEstado
 import com.solgarcia.estilista.ui.componentes.citaAtrasada
 import com.solgarcia.estilista.ui.navegacion.BarraInferior
@@ -71,6 +76,7 @@ import com.solgarcia.estilista.util.domingoDe
 import com.solgarcia.estilista.util.euros
 import com.solgarcia.estilista.util.lunesDe
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 /** Vista de la semana completa, con las citas agrupadas por día. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,8 +88,11 @@ fun SemanaScreen(
 ) {
     val dia by vm.dia.collectAsStateWithLifecycle()
     val citas by vm.citasDeLaSemana.collectAsStateWithLifecycle()
+    val actividades by vm.actividadesDeLaSemana.collectAsStateWithLifecycle()
     val clientes by vm.clientes.collectAsStateWithLifecycle()
     var seleccionada by remember { mutableStateOf<Cita?>(null) }
+    var actividadSeleccionada by remember { mutableStateOf<Actividad?>(null) }
+    val alcance = rememberCoroutineScope()
 
     val lunes = lunesDe(dia.aFecha())
     val domingo = domingoDe(dia.aFecha())
@@ -125,13 +134,15 @@ fun SemanaScreen(
             }
             item { TarjetasResumen(resumen) }
 
-            if (citas.isEmpty()) {
-                item { SinDatos("No hay ninguna cita esta semana.") }
+            if (citas.isEmpty() && actividades.isEmpty()) {
+                item { SinDatos("No hay ninguna cita ni actividad esta semana.") }
             }
 
             items((0..6).toList()) { indice ->
                 val fecha = lunes.plusDays(indice.toLong())
-                val delDia = citas.filter { it.fecha == fecha.toEpochDay() }
+                val citasDelDia = citas.filter { it.fecha == fecha.toEpochDay() }
+                val actividadesDelDia = actividades.filter { it.fecha == fecha.toEpochDay() }
+                val delDia = entradasDe(citasDelDia, actividadesDelDia)
                 Column {
                     Row(
                         modifier = Modifier
@@ -151,10 +162,10 @@ fun SemanaScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.weight(1f))
-                        if (delDia.isNotEmpty()) {
+                        if (citasDelDia.isNotEmpty()) {
                             Text(
                                 text = euros(
-                                    delDia.filter { it.importeCobradoCentimos != null }
+                                    citasDelDia.filter { it.importeCobradoCentimos != null }
                                         .sumOf { it.importeCobradoCentimos ?: 0 }
                                 ),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -164,19 +175,28 @@ fun SemanaScreen(
                     }
                     if (delDia.isEmpty()) {
                         Text(
-                            text = "Sin citas",
+                            text = "Sin citas ni actividades",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                         )
                     } else {
-                        delDia.forEach { cita ->
-                            TarjetaCita(
-                                cita = cita,
-                                nombreCliente = cita.clienteId?.let { clientes[it]?.nombre },
-                                onClick = { seleccionada = cita },
-                                modifier = Modifier.padding(bottom = 6.dp),
-                            )
+                        delDia.forEach { entrada ->
+                            when (entrada) {
+                                is EntradaAgenda.Trabajo -> TarjetaCita(
+                                    cita = entrada.cita,
+                                    nombreCliente = entrada.cita.clienteId
+                                        ?.let { clientes[it]?.nombre },
+                                    onClick = { seleccionada = entrada.cita },
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                )
+
+                                is EntradaAgenda.Personal -> TarjetaActividad(
+                                    actividad = entrada.actividad,
+                                    onClick = { actividadSeleccionada = entrada.actividad },
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -196,6 +216,21 @@ fun SemanaScreen(
             },
         )
     }
+
+    actividadSeleccionada?.let { actividad ->
+        HojaActividad(
+            actividad = actividad,
+            onCerrar = { actividadSeleccionada = null },
+            onEditar = {
+                actividadSeleccionada = null
+                onNavegar(Rutas.editorActividad(actividadId = actividad.id))
+            },
+            onBorrar = {
+                actividadSeleccionada = null
+                alcance.launch { vm.borrarActividad(actividad) }
+            },
+        )
+    }
 }
 
 /** Vista de mes: rejilla con un punto de color por cada cita del día. */
@@ -208,6 +243,7 @@ fun MesScreen(
 ) {
     val dia by vm.dia.collectAsStateWithLifecycle()
     val citas by vm.citasDelMes.collectAsStateWithLifecycle()
+    val actividades by vm.actividadesDelMes.collectAsStateWithLifecycle()
     val mes = YearMonth.from(dia.aFecha())
     val resumen = vm.resumen(citas)
 
@@ -266,6 +302,7 @@ fun MesScreen(
             RejillaMes(
                 mes = mes,
                 citas = citas,
+                actividades = actividades,
                 diaSeleccionado = dia,
                 onElegirDia = { fecha ->
                     vm.irA(fecha)
@@ -280,6 +317,7 @@ fun MesScreen(
 private fun RejillaMes(
     mes: YearMonth,
     citas: List<Cita>,
+    actividades: List<Actividad>,
     diaSeleccionado: Long,
     onElegirDia: (Long) -> Unit,
 ) {
@@ -299,9 +337,11 @@ private fun RejillaMes(
                             val fecha = mes.atDay(numeroDia)
                             val epoch = fecha.toEpochDay()
                             val delDia = citas.filter { it.fecha == epoch }
+                            val actividadesDelDia = actividades.filter { it.fecha == epoch }
                             CeldaDia(
                                 numero = numeroDia,
                                 citas = delDia,
+                                actividades = actividadesDelDia,
                                 esHoy = fecha == java.time.LocalDate.now(),
                                 esSeleccionado = epoch == diaSeleccionado,
                                 onClick = { onElegirDia(epoch) },
@@ -318,6 +358,7 @@ private fun RejillaMes(
 private fun CeldaDia(
     numero: Int,
     citas: List<Cita>,
+    actividades: List<Actividad>,
     esHoy: Boolean,
     esSeleccionado: Boolean,
     onClick: () -> Unit,
@@ -355,12 +396,23 @@ private fun CeldaDia(
             )
             Spacer(Modifier.height(2.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                citas.take(3).forEach { cita ->
+                // Si hay actividades, se reserva un punto para ellas y se
+                // enseñan como mucho dos citas: así nunca se pierden de vista.
+                val maxCitas = if (actividades.isEmpty()) 3 else 2
+                citas.take(maxCitas).forEach { cita ->
                     Box(
                         modifier = Modifier
                             .size(5.dp)
                             .clip(CircleShape)
                             .background(colorDeEstado(cita.estado, citaAtrasada(cita))),
+                    )
+                }
+                if (actividades.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(colorActividad()),
                     )
                 }
             }

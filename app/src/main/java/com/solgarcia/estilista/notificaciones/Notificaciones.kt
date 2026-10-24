@@ -25,8 +25,14 @@ object Notificaciones {
 
     const val CANAL_AVISO = "aviso_cierre_2"
 
+    /** Nombre visible del canal, para no repetirlo en varios mensajes. */
+    private const val NOMBRE_CANAL_AVISO = "Avisos de citas"
+
     /** Canal de la copia diaria: solo se usa para avisar de que ha fallado. */
     const val CANAL_COPIA = "copia_drive_1"
+
+    /** Acción que abre la agenda con la hoja de recordatorios ya desplegada. */
+    const val ACCION_ABRIR_RECORDATORIOS = "com.solgarcia.estilista.ABRIR_RECORDATORIOS"
 
     /**
      * Canal de las primeras versiones. Se creó sin sonido y Android no permite
@@ -38,6 +44,8 @@ object Notificaciones {
     const val ID_AVISO = 1001
     const val ID_PRUEBA = 1002
     const val ID_COPIA_FALLIDA = 1003
+    const val ID_RECORDATORIOS = 1004
+    const val ID_PRUEBA_RECORDATORIOS = 1005
 
     fun crearCanal(context: Context) {
         val gestor = context.getSystemService(NotificationManager::class.java) ?: return
@@ -51,8 +59,8 @@ object Notificaciones {
         gestor.createNotificationChannel(
             nuevoCanal(
                 id = CANAL_AVISO,
-                nombre = "Citas sin cerrar",
-                descripcion = "Recuerda cerrar las citas del día realizadas",
+                nombre = NOMBRE_CANAL_AVISO,
+                descripcion = "Recuerda cerrar las citas del día y avisar de las de mañana",
                 sonido = sonido,
             )
         )
@@ -105,10 +113,10 @@ object Notificaciones {
             canal.importance == NotificationManager.IMPORTANCE_NONE ->
                 "Los avisos de la app están bloqueados en los ajustes del móvil."
             canal.importance <= NotificationManager.IMPORTANCE_LOW ->
-                "El canal «Citas sin cerrar» está en silencio. Ábrelo en los ajustes " +
+                "El canal «$NOMBRE_CANAL_AVISO» está en silencio. Ábrelo en los ajustes " +
                     "del móvil y ponle importancia alta."
             canal.sound == null ->
-                "El canal «Citas sin cerrar» no tiene tono elegido. Ábrelo en los " +
+                "El canal «$NOMBRE_CANAL_AVISO» no tiene tono elegido. Ábrelo en los " +
                     "ajustes del móvil y elige un sonido."
             else -> null
         }
@@ -141,6 +149,24 @@ object Notificaciones {
         )
     }
 
+    /** Aviso de las citas de mañana que todavía no se han recordado. */
+    fun mostrarRecordatorio(context: Context, cuantas: Int): Boolean {
+        if (cuantas <= 0) return false
+        val texto = if (cuantas == 1) {
+            "Mañana tienes 1 cita por recordar"
+        } else {
+            "Mañana tienes $cuantas citas por recordar"
+        }
+        return mostrar(
+            context = context,
+            id = ID_RECORDATORIOS,
+            titulo = "Sol Estilista",
+            texto = texto,
+            ampliado = "$texto. Ábrelas para enviar el recordatorio por WhatsApp.",
+            abrirRecordatorios = true,
+        )
+    }
+
     /** Aviso de prueba, para comprobar que todo funciona. */
     fun mostrarPrueba(context: Context): Boolean = mostrar(
         context = context,
@@ -149,6 +175,25 @@ object Notificaciones {
         texto = "Este es el aviso diario",
         ampliado = "Si ves este mensaje, los avisos funcionan. Cada día a la hora " +
             "que elijas te recordará marcar las citas que te queden pendientes.",
+    )
+
+    /** Retira de la barra el aviso de recordatorios, si estuviera puesto. */
+    fun cancelarRecordatorio(context: Context) {
+        NotificationManagerCompat.from(context).apply {
+            cancel(ID_RECORDATORIOS)
+            cancel(ID_PRUEBA_RECORDATORIOS)
+        }
+    }
+
+    /** Aviso de prueba del recordatorio de WhatsApp. */
+    fun mostrarPruebaRecordatorio(context: Context): Boolean = mostrar(
+        context = context,
+        id = ID_PRUEBA_RECORDATORIOS,
+        titulo = "Sol Estilista",
+        texto = "Este es el aviso de citas de mañana",
+        ampliado = "Si ves este mensaje, el aviso de recordatorios funciona. " +
+            "Al tocarlo se abre la lista de citas de mañana.",
+        abrirRecordatorios = true,
     )
 
     /**
@@ -172,15 +217,21 @@ object Notificaciones {
         texto: String,
         ampliado: String,
         canal: String = CANAL_AVISO,
+        abrirRecordatorios: Boolean = false,
     ): Boolean {
         if (!permisoConcedido(context)) return false
 
         val intencion = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            if (abrirRecordatorios) action = ACCION_ABRIR_RECORDATORIOS
         }
         val pendiente = PendingIntent.getActivity(
             context,
-            0,
+            // Cada aviso tiene su propia petición para que uno no sobrescriba
+            // la intención de otro.
+            id,
             intencion,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
