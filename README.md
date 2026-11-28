@@ -5,6 +5,24 @@ de una peluquera autónoma. Es de uso personal: todo se guarda **en el propio m�
 sin cuentas de ningún tipo. Solo sale a internet para buscar direcciones y, si se
 activa, para la copia diaria en Google Drive, que hace el propio sistema Android.
 
+## Cómo se ve
+
+Capturas con datos de ejemplo inventados.
+
+| Agenda | Clientes | Ingresos | Informes |
+| --- | --- | --- | --- |
+| <img src="docs/capturas/agenda.png" width="200" alt="Agenda del día"> | <img src="docs/capturas/clientes.png" width="200" alt="Lista de clientas"> | <img src="docs/capturas/ingresos.png" width="200" alt="Ingresos del mes"> | <img src="docs/capturas/informes.png" width="200" alt="Informes del mes"> |
+
+### Crear una cita
+
+El botón «Nuevo» de la agenda ofrece una cita de trabajo o una actividad personal.
+La cita de trabajo se monta eligiendo servicios del catálogo y, si se quiere, una
+clienta; la dirección se copia de su ficha y se puede cambiar.
+
+| Botón «Nuevo» | Formulario | Elegir servicios | Elegir cliente | Guardar |
+| --- | --- | --- | --- | --- |
+| <img src="docs/capturas/nueva-menu.png" width="160" alt="Menú del botón Nuevo"> | <img src="docs/capturas/nueva-cita.png" width="160" alt="Formulario de nueva cita"> | <img src="docs/capturas/nueva-servicios.png" width="160" alt="Diálogo para elegir servicios"> | <img src="docs/capturas/nueva-clientes.png" width="160" alt="Diálogo para elegir cliente"> | <img src="docs/capturas/nueva-cita-final.png" width="160" alt="Final del formulario, con Repetir y Guardar"> |
+
 ## Cómo instalarla en el móvil
 
 La app no está en Google Play: se instala con el APK.
