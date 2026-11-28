@@ -2,17 +2,20 @@
 
 Aplicación de Android para llevar la agenda, los ingresos y los gastos del día a día
 de una peluquera autónoma. Es de uso personal: todo se guarda **en el propio móvil**,
-sin cuentas de ningún tipo. Lo único para lo que sale a internet es para buscar
-direcciones.
+sin cuentas de ningún tipo. Solo sale a internet para buscar direcciones y, si se
+activa, para la copia diaria en Google Drive, que hace el propio sistema Android.
 
 ## Cómo instalarla en el móvil
 
-1. Copia el APK al teléfono (por cable, por WhatsApp a ti misma, por Drive…).
+La app no está en Google Play: se instala con el APK.
+
+1. Copia el APK al teléfono (por cable, correo, Drive…).
 2. Ábrelo desde el móvil. Android pedirá permiso para instalar aplicaciones de
    origen desconocido: acéptalo solo para esta instalación.
 3. Lista. Aparecerá en el cajón de aplicaciones como **Sol García Estilista**.
 
-APK de release, firmado con la clave propia:
+Al compilar, los APK quedan en estas rutas. El de release va firmado con la clave
+propia:
 
 ```
 app\build\outputs\apk\release\app-release.apk
@@ -43,15 +46,20 @@ Para generar el APK firmado:
 
 ## Cómo abrirla en Android Studio
 
-1. Escribir el comando `git clone https://github.com/rafalonsog/PeluqueriaSol/tree/main` sobre la carpeta donde se quiera guardar.
-2. Abre Android Studio → **Open** → elige la carpeta donde se guardó.
+1. Clona el repositorio:
+
+   ```
+   git clone https://github.com/rafalonsog/PeluqueriaSol.git
+   ```
+
+2. Abre Android Studio → **Open** → elige la carpeta `PeluqueriaSol`.
 3. Deja que sincronice. La primera vez descargará Gradle, el SDK y las dependencias.
 4. Pulsa **Run** y se instalará directamente en el emulador o en el móvil conectado
    por USB.
 
 El proyecto ya trae el *wrapper* de Gradle, así que no hay que configurar nada a mano.
 Si Android Studio se queja del SDK, ve a `File → Project Structure → SDK Location` y
-apunta a `E:\Android\sdk`.
+elige la carpeta donde tengas instalado el SDK de Android.
 
 ## Si Android Studio se queja del Java
 
@@ -61,20 +69,18 @@ Puede aparecer este aviso:
 > with the Gradle JVM version 25 currently selected to run Gradle build.
 
 Ocurre porque Android Studio trae su propio Java 25 y Gradle 8.11.1 solo admite hasta
-Java 23. Ya está resuelto: en `.gradle/config.properties` se le indica que use el
-JDK 19 del equipo.
-
-Si vuelve a salir (por ejemplo, después de cambiar algo en la configuración de
-Android Studio), hay dos formas de arreglarlo:
+Java 23. Hay que indicarle a Gradle un JDK entre el 17 y el 23. Hay dos formas:
 
 1. **En Android Studio:** `File → Settings → Build, Execution, Deployment →
-   Build Tools → Gradle → Gradle JDK` y elegir `jdk-19`
-   (`C:\Program Files\Java\jdk-19`).
-2. **A mano:** volver a poner esta línea en `F:\Peluqueria\.gradle\config.properties`:
+   Build Tools → Gradle → Gradle JDK` y elegir un JDK de la versión 17 a la 23.
+2. **A mano:** añadir esta línea en `.gradle/config.properties`, dentro de la
+   carpeta del proyecto, con la ruta de tu JDK:
 
    ```
-   java.home=C\:\\Program Files\\Java\\jdk-19
+   java.home=<ruta del JDK>
    ```
+
+   Esa carpeta no está en Git, así que cada equipo pone la suya.
 
 **La solución de verdad** sería actualizar Gradle y Android Gradle Plugin a versiones
 que admitan Java 25 (Gradle 9.6 y AGP 9). Eso obliga además a subir la versión de
@@ -259,7 +265,7 @@ sistema, la app no vibra.
 ### Botones de cristal
 Los botones flotantes de «Nuevo» (en la agenda), «Ingreso rápido», «Nuevo gasto»,
 «Nuevo cliente» y «Nuevo servicio» tienen aspecto de cristal **de verdad**: la pantalla graba lo que hay
-detrás y el botón lo muestra **desenfuminado**, como el cristal de las ventanas de los
+detrás y el botón lo muestra **desenfocado**, como el cristal de las ventanas de los
 sistemas modernos. Encima lleva un velo translúcido (blanco al 55% en modo claro y platino
 al 55% en modo oscuro), un borde de 1 dp semitransparente y una sombra suave.
 
@@ -278,6 +284,21 @@ al 55% en modo oscuro), un borde de 1 dp semitransparente y una sombra suave.
 
 Se comprobaron también los fondos más dispares (la barra azul marino, el azul vivo, las
 pastillas de estado en ámbar, verde y rojo, y blanco y negro puros): todos pasan.
+
+## Decisiones técnicas
+
+La app **no usa ninguna librería de terceros**: todo lo que no es AndroidX está
+escrito a mano. Estas son las decisiones que más condicionan el proyecto.
+
+| Decisión | Alternativa descartada | Por qué |
+|---|---|---|
+| Solo AndroidX: Compose, Room y WorkManager | Librería de gráficas, de Excel, de geocodificación | APK pequeño y menos piezas que se queden sin mantenimiento. Las gráficas se dibujan con `Canvas` de Compose y el `.xlsx` se genera a mano |
+| Copia en Drive por SAF: la carpeta se elige una vez | API de Google Drive con OAuth | No hay credenciales ni contraseñas dentro de la app. El permiso lo concede Android y la subida la hace el sistema, con reintentos |
+| Excel propio en OOXML | Apache POI | POI pesa decenas de MB y no está pensado para Android. Lo que necesito son cuatro XML dentro de un zip, y así controlo el formato exacto |
+| Room con los esquemas exportados y migraciones | SQLite a pelo o migración destructiva | La app se actualiza en el móvil de la clienta: una migración mal hecha le borra los datos sin avisar |
+| Photon y Nominatim para las direcciones | Google Places | Sin clave de API ni tarjeta. Se usa de forma responsable: identificando la app en las peticiones y sin pasar de una petición por segundo |
+| Distribución por APK firmado | Play Store | Es un usuario único: la revisión de la tienda no aporta y retrasa las actualizaciones. La firma es lo que permite actualizar sin perder datos |
+| WorkManager y alarmas exactas para el aviso diario y la copia de las 00:00 | Servicio en primer plano | Deja que el sistema decida cuándo hay margen, sin mantener un proceso vivo todo el día |
 
 ## Cómo está hecho
 
